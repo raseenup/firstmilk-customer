@@ -5,7 +5,7 @@
   const isCareers=/careers(?:\.html)?$/i.test(location.pathname);
   const selectors={
     topline:'.topline', hero_title:'#hero-title', hero_description:'.hero-sub',
-    products_title:'#products-title', products_description:'.products .section-heading p',
+    products_title:'#products-title', products_description:'.products .section-head p',
     why_title:'#why-title',why_description:'.why .centered p',
     how_title:'#how-title',how_description:'.steps-intro p',
     story_title:'#story-title',story_description:'.story-copy p',

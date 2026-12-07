@@ -63,8 +63,7 @@
       asset.preload = 'metadata'; asset.controls = false;
       asset.disablePictureInPicture = true;
     } else {
-      asset.alt = ''; asset.decoding = 'async'; asset.loading = 'eager';
-      asset.fetchPriority = key === 'milk' ? 'high' : 'auto';
+      asset.alt = ''; asset.decoding = 'async'; asset.loading = 'lazy';
       if (local && builtInSmall[key]) {
         asset.srcset = builtInSmall[key] + ' 600w, ' + builtIn[key] + ' 900w';
         asset.sizes = '(max-width: 650px) 84vw, 500px';

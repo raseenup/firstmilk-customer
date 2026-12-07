@@ -12,7 +12,8 @@ const readStat=name=>fs.statSync(path.join(root,name)).size;
 
 test('critical hero media is prioritized, but noncritical images are lazy',()=>{
   assert.ok(page.includes('rel="preload" as="image"'));
-  assert.ok(page.includes('imagesrcset="assets/products/hero-milk-600.webp 600w, assets/products/hero-milk-900.webp 900w"'));
+  assert.ok(page.includes('href="assets/pour/opening.webp"'));
+  assert.ok(page.includes('src="assets/pour/signature.webp"'));
   assert.ok(page.includes('fetchpriority="high"'));
   for (const product of ['milk','ghee','curd','butter']) {
     const card=page.match(new RegExp('<article[^>]+data-fmv-card="'+product+'"[^>]*>[\\s\\S]*?<\\/article>'));
