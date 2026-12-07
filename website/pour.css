@@ -93,13 +93,6 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 .pour-hint { display: none; margin-bottom: 10px; color: var(--pearl); font-size: 12px; letter-spacing: .035em; }
 .is-interactive .pour-hint { display: inline-block; }
 .pour-hint span { margin-inline-start: 6px; }
-.pour-ripple {
-  position: absolute; z-index: 3; left: var(--impact-x, 44%); top: var(--impact-y, 61%);
-  width: 44px; height: 38px; border-radius: 50%; pointer-events: none;
-  opacity: 0; background: var(--pearl); box-shadow: 0 0 0 1px #f2f0e9a0, 0 0 0 3px #e9e8f864;
-  transform: translate(-50%, -50%) scale(var(--ripple-scale, 0));
-}
-.is-wiping .pour-ripple { opacity: 1; }
 @media (min-aspect-ratio: 2/1) {
   .pour-media { left: auto; width: max(68%, 161svh); }
   .pour-poster, .pour-motion { object-fit: fill; }
@@ -149,7 +142,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 @media (prefers-reduced-motion: reduce) {
   .pour-story.is-interactive { height: auto; }
   .pour-story.is-interactive .pour-frame { position: relative; }
-  .pour-story .pour-motion, .pour-story .pour-ripple, .pour-story .pour-hint { display: none; }
+  .pour-story .pour-motion, .pour-story .pour-hint { display: none; }
 }
 
 /* Continue the studio palette through the company's public pages. */

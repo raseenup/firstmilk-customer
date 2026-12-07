@@ -62,7 +62,7 @@
     active = false;
     introStart = null;
     opening.media = 'not all';
-    story.classList.remove('is-interactive', 'show-pour', 'is-wiping');
+    story.classList.remove('is-interactive', 'show-pour');
     schedule();
   }
 
@@ -129,19 +129,6 @@
     story.classList.add('show-pour');
   }
 
-  function placeImpact() {
-    const box = media.getBoundingClientRect();
-    const f = frame.getBoundingClientRect();
-    const vw = portrait.matches ? 1040 : 1440;
-    const x = portrait.matches ? 232 : 632;
-    const fit = getComputedStyle(canvas).objectFit;
-    const scale = (fit === 'cover' ? Math.max : Math.min)(box.width / vw, box.height / 900);
-    const px = fit === 'fill' ? box.width*x/vw : (box.width-vw*scale)/2 + x*scale;
-    const py = fit === 'fill' ? box.height*.60 : (box.height-900*scale)/2 + 540*scale;
-    frame.style.setProperty('--impact-x', (box.left-f.left+px)+'px');
-    frame.style.setProperty('--impact-y', (box.top-f.top+py)+'px');
-  }
-
   function update(now) {
     request = 0;
     const rect = story.getBoundingClientRect();
@@ -157,22 +144,15 @@
       paint();
       lastPaint = now;
     }
-    const wipe = clamp((height - rect.bottom) / (height * .65));
-    story.classList.toggle('is-wiping', wipe > 0 && rect.bottom > 0);
-    if (wipe > 0 && rect.bottom > 0) {
-      const radius = Math.hypot(frame.offsetWidth, height) / 16;
-      frame.style.setProperty('--ripple-scale', String(wipe * wipe * radius));
-    }
     if (introStart !== null) schedule();
   }
 
   function schedule() {
     if (!request) request = requestAnimationFrame(update);
   }
-  function resized() { placeImpact(); schedule(); }
   window.addEventListener('scroll', schedule, {passive:true});
-  window.addEventListener('resize', resized, {passive:true});
-  window.addEventListener('pageshow', resized);
+  window.addEventListener('resize', schedule, {passive:true});
+  window.addEventListener('pageshow', schedule);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) introStart = null;
     else schedule();
@@ -180,17 +160,24 @@
   canvas.addEventListener('contextlost', event => { event.preventDefault(); staticView(); });
   canvas.addEventListener('contextrestored', configure);
   reduced.addEventListener('change', configure);
-  portrait.addEventListener('change', resized);
-  placeImpact();
+  portrait.addEventListener('change', schedule);
   configure();
   schedule();
 
   function createStudio(ctx, stage, bottle, signature) {
     const tau = Math.PI * 2;
+    const photoScaleX = signature.naturalWidth / 1586;
+    const photoScaleY = signature.naturalHeight / 992;
     function sampleMilk(x, y, width, height, dx, dy, dw, dh) {
-      const sx = signature.naturalWidth / 1586;
-      const sy = signature.naturalHeight / 992;
-      ctx.drawImage(signature, x*sx, y*sy, width*sx, height*sy, dx, dy, dw, dh);
+      ctx.drawImage(signature, x*photoScaleX, y*photoScaleY, width*photoScaleX, height*photoScaleY, dx, dy, dw, dh);
+    }
+    function photoPatch(x, y, width, height) {
+      const patch = document.createElement('canvas');
+      patch.width = width;
+      patch.height = height;
+      patch.getContext('2d').drawImage(signature, x*photoScaleX, y*photoScaleY,
+        width*photoScaleX, height*photoScaleY, 0, 0, width, height);
+      return patch;
     }
     function ellipse(x,y,rx,ry){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,tau);}
     // A bevelled, fluted metal cylinder projected onto the bottle's neck axis.
@@ -219,81 +206,218 @@
       ellipse(-depth-1,0,rx*.79,ry*.88);ctx.strokeStyle='#235d49';ctx.stroke();
       ctx.restore();
     }
-    // Re-project the photographic glass interior as its milk level changes. The
-    // original rim, foot and surrounding reflections stay registered to the plate.
-    function glass(t,level){
-      if(level<=0)return;
-      const bottom=831, top=bottom-level*236, rx=120+level*8;
-      ctx.save();ctx.beginPath();ctx.moveTo(697-rx,top);
-      ctx.bezierCurveTo(697-rx,top-18,697+rx,top-18,697+rx,top);
-      ctx.lineTo(818,817);ctx.bezierCurveTo(818,841,578,841,577,817);ctx.closePath();ctx.clip();
-      // Sample the actual body of the milk from the approved frame.
-      sampleMilk(570,662,253,162,566,top,265,bottom-top+4);
-      ctx.save();ellipse(697,top+1,rx,12);ctx.clip();
-      sampleMilk(569,616,254,45,697-rx,top-11,2*rx,24);ctx.restore();
-      if(level>.05){
-        for(let k=0;k<3;k++){
-          const phase=(t*4.3+k/3)%1;
-          ellipse(696,top+1,9+phase*rx*.75,1.4+phase*6);
-          ctx.lineWidth=1.6*(1-phase)+.5;ctx.strokeStyle='rgba(255,255,246,'+(.34*(1-phase))+')';ctx.stroke();
-        }
-      }
-      ctx.restore();
+    // Left and right edges measured on the approved pour photograph. Continue
+    // its narrowing arc below the photographed level for the initially empty glass.
+    const outline = [
+      [382,791,793], [388,778,794], [397,758,796], [406,743,796],
+      [415,737,795], [425,732,790], [435,727,783], [451,719,768],
+      [463,715,757], [482,709,746], [510,701,738], [540,693,725],
+      [560,689,719], [582,684,713], [615,678,705], [645,673,699],
+      [725,662,687], [825,650,674], [947,638,660]
+    ];
+    const lipY = outline[0][0];
+    const lipX = 792;
+    const jetLeft = 636;
+    function edgesAt(y) {
+      let i = 1;
+      while (i < outline.length - 1 && outline[i][0] < y) i++;
+      const a = outline[i-1], b = outline[i];
+      const f = clamp((y-a[0])/(b[0]-a[0]));
+      return [mix(a[1],b[1],f), mix(a[2],b[2],f)];
     }
-    function stream(mouth,top,t,release,cutoff){
-      if(release<=0||cutoff>=1)return;
-      const [mx,my]=mouth, endX=691, endY=top+1;
-      const segmentCount=64, gate=interval(.39,.445,t)*(1-interval(.83,.90,t));
-      const grow=release, tail=cutoff;
-      // Model a ballistic centreline with an elliptical lit cross-section.
-      for(let j=0;j<segmentCount;j++){
-        const a=mix(tail,grow,j/segmentCount),b=mix(tail,grow,(j+1)/segmentCount);
-        if(a>b)continue;
-        const row=u=>{
-          const x=mix(mx,endX,1-Math.pow(1-u,2.6))+Math.sin(u*13-t*40)*1.3*u;
-          const y=mix(my,endY,u);
-          const w=(21*(.68+.32*Math.exp(-u*4))+.55*Math.sin(u*21-t*85))*gate;
-          return [x,y,w];
-        };
-        const [x0,y0,w0]=row(a),[x1,y1,w1]=row(b);
-        if(w0<.32)continue;
-        const grad=ctx.createLinearGradient(x0-w0,0,x0+w0,0);
-        [[0,'#c9c1b5'],[.14,'#e8e3d9'],[.38,'#fffaf1'],[.62,'#f5efe4'],[.86,'#e8e0d4'],[1,'#cbc2b8']].forEach(c=>grad.addColorStop(...c));
-        ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(x0-w0,y0-.6);ctx.lineTo(x0+w0,y0-.6);ctx.lineTo(x1+w1,y1+1);ctx.lineTo(x1-w1,y1+1);ctx.fill();
+    // Bake the photographed stream once. Exclude the fixed glass rim from the
+    // sample because the moving liquid passes behind the real rim on the stage.
+    const jet = document.createElement('canvas');
+    jet.width = 164;
+    jet.height = outline[outline.length-1][0] - lipY;
+    const texture = jet.getContext('2d');
+    texture.beginPath();
+    outline.forEach(([y,left], i) => {
+      if (i === 0) texture.moveTo(left-jetLeft,y-lipY);
+      else texture.lineTo(left-jetLeft,y-lipY);
+    });
+    for (const [y,,right] of outline.slice().reverse()) texture.lineTo(right-jetLeft,y-lipY);
+    texture.closePath();
+    texture.clip();
+    for (let row=0; row<jet.height; row++) {
+      const y = lipY + row;
+      const sampleY = y >= 562 && y <= 574 ? 558 : Math.min(y,613);
+      const [left,right] = edgesAt(y);
+      const [sourceLeft,sourceRight] = edgesAt(sampleY);
+      const inset = Math.min(1.5,(sourceRight-sourceLeft)/4);
+      texture.drawImage(signature, (sourceLeft+inset)*photoScaleX, sampleY*photoScaleY,
+        (sourceRight-sourceLeft-2*inset)*photoScaleX, 1.3*photoScaleY,
+        left-jetLeft-1, row, right-left+2, 1.25);
+    }
+
+    const floorY = 816;
+    const glassX = 697;
+    // Reconstruct the foam underneath the photographed jet from nearby clean
+    // foam, following the perspective of the ellipse to keep its back edge intact.
+    const foam = photoPatch(564,618,266,56);
+    const foamCtx = foam.getContext('2d');
+    const ellipseHeight = x => Math.sqrt(Math.max(.01,1-((x-glassX)/133)**2));
+    for (let col=80; col<222; col++) {
+      const x = 564+col;
+      const sourceX = 637+25*Math.sin((x-635)/25);
+      const ratio = ellipseHeight(sourceX)/ellipseHeight(x);
+      foamCtx.globalAlpha = interval(644,673,x)*(1-interval(746,786,x));
+      foamCtx.drawImage(signature, sourceX*photoScaleX, (637-19*ratio)*photoScaleY,
+        1.4*photoScaleX, 56*ratio*photoScaleY, col, 0, 1, 56);
+    }
+    foamCtx.globalAlpha = 1;
+    foamCtx.globalCompositeOperation = 'destination-in';
+    const foamEdge = foamCtx.createLinearGradient(0,0,0,56);
+    foamEdge.addColorStop(0,'white');
+    foamEdge.addColorStop(.69,'white');
+    foamEdge.addColorStop(1,'transparent');
+    foamCtx.fillStyle = foamEdge;
+    foamCtx.fillRect(0,0,266,56);
+
+    const contact = photoPatch(662,633,105,23);
+    const contactCtx = contact.getContext('2d');
+    contactCtx.translate(52.5,11.5);
+    contactCtx.scale(52.5,11.5);
+    const contactEdge = contactCtx.createRadialGradient(0,0,0,0,0,1);
+    contactEdge.addColorStop(0,'white');
+    contactEdge.addColorStop(.45,'white');
+    contactEdge.addColorStop(1,'transparent');
+    contactCtx.globalCompositeOperation = 'destination-in';
+    contactCtx.fillStyle = contactEdge;
+    contactCtx.fillRect(-1,-1,2,2);
+
+    // Register the wet neck from the reference to the open-bottle cutout. Its
+    // glass threads stay in front of the reservoir where it meets the stream.
+    const throatPhoto = photoPatch(718,351,142,118);
+    const throatCtx = throatPhoto.getContext('2d');
+    const neckEdge = throatCtx.createLinearGradient(80,0,142,0);
+    neckEdge.addColorStop(0,'white');
+    neckEdge.addColorStop(1,'transparent');
+    throatCtx.globalCompositeOperation = 'destination-in';
+    throatCtx.fillStyle = neckEdge;
+    throatCtx.fillRect(0,0,142,118);
+    throatCtx.beginPath();
+    throatCtx.moveTo(9,63);
+    throatCtx.bezierCurveTo(35,45,79,21,142,1);
+    throatCtx.lineTo(142,93);
+    throatCtx.bezierCurveTo(102,110,56,126,17,106);
+    throatCtx.closePath();
+    throatCtx.fillStyle = 'white';
+    throatCtx.fill();
+    const wetNeck = document.createElement('canvas');
+    wetNeck.width = 312;
+    wetNeck.height = 245;
+    const neckCtx = wetNeck.getContext('2d');
+    neckCtx.translate(96,81);
+    neckCtx.save();
+    neckCtx.translate(61,-9);
+    neckCtx.transform(1.924,-.094,.068,1.856,0,0);
+    neckCtx.drawImage(throatPhoto,718-lipX,351-lipY);
+    neckCtx.restore();
+    neckCtx.globalCompositeOperation = 'destination-in';
+    neckCtx.drawImage(bottle,-201,-629,1774,887);
+    // Integral of the smooth opening/closing rate. The glass gains volume
+    // from the first contact until the last trickle, also when scrolled in reverse.
+    function accumulated(t, start, end) {
+      const u = clamp((t-start)/(end-start));
+      return (end-start)*u*u*u*(1-u/2) + Math.max(0,t-end);
+    }
+    function liquidSurface(level, wet, y, hitX) {
+      const x = mix(hitX,glassX,wet);
+      const radius = mix(121,134,level)*wet;
+      const depth = mix(15,19,level)*wet;
+      return {x, y, radius, depth, footRadius:121*wet, footDepth:16*wet};
+    }
+    function glass(surface) {
+      const {x,y,radius,depth,footRadius,footDepth} = surface;
+      if (radius < .1) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(x,y,radius,depth,0,Math.PI,tau);
+      ctx.lineTo(x+footRadius,floorY);
+      ctx.ellipse(x,floorY,footRadius,footDepth,0,0,Math.PI);
+      ctx.closePath();
+      ctx.clip();
+      // Keep the photographic shading registered to the gently tapered walls.
+      const height = floorY + footDepth - y;
+      for (let band=0; band<8; band++) {
+        const f = band/8;
+        const sourceRadius = mix(131,121,f);
+        const destRadius = mix(radius,footRadius,f);
+        sampleMilk(glassX-sourceRadius,650+184*f,2*sourceRadius,24,
+          x-destRadius,y+height*f,2*destRadius,height/8+.7);
       }
+      ctx.drawImage(foam,x-radius,y-depth,2*radius,56*depth/19);
+      ctx.restore();
     }
     return function render(t, viewWidth) {
       const scale = ctx.canvas.width / viewWidth;
       ctx.setTransform(scale, 0, 0, ctx.canvas.height / 992, -(1586 - viewWidth) * scale, 0);
       ctx.drawImage(stage,0,0,1586,992);
-      const tilt=interval(.12,.53,t),rest=interval(.82,.97,t);
+      const tilt=interval(.12,.41,t),rest=interval(.87,.98,t);
       const angle=mix(.62,.029,tilt)+.17*rest;
       const size=mix(.416,.520,tilt)-.035*rest;
       const ox=mix(843,764,tilt)+37*rest,oy=mix(277,384,tilt)-30*rest;
       const lift=interval(.045,.255,t);
-      const level=interval(.415,.91,t);
-      glass(t,level);
+      const start=.375, open=.47, close=.83, end=.91;
+      const strength = Math.sqrt(interval(start,open,t)*(1-interval(close,end,t)));
+      const total = (close+end-start-open)/2;
+      const level = clamp((accumulated(t,start,open)-accumulated(t,close,end))/total);
+      const wet = Math.sqrt(interval(0,.035,level));
+      const top = floorY - 232*level;
+      const contactY = top + 3*wet;
+      // The wet edge moves from the low lip back into the throat as flow widens.
+      // Rotate that point with the bottle so the stream is attached at either tilt.
+      const lipLocalX = mix(-4,61,strength), lipLocalY = mix(103,-9,strength);
+      const mouthX = ox+size*(lipLocalX*Math.cos(angle)-lipLocalY*Math.sin(angle));
+      const mouthY = oy+size*(lipLocalX*Math.sin(angle)+lipLocalY*Math.cos(angle));
+      const scaleY = size/.52, scaleX = scaleY*strength;
+      const length = (contactY-mouthY)/scaleY;
+      const [left,right] = edgesAt(lipY+length);
+      const hitX = mouthX+((left+right)/2-lipX)*scaleX;
+      const surface = liquidSurface(level,wet,top,hitX);
+      glass(surface);
       ctx.save();ctx.translate(ox,oy);ctx.rotate(angle);ctx.scale(size,size);
-      ctx.drawImage(bottle,-201,-629,1774,887);ctx.restore();
+      ctx.drawImage(bottle,-201,-629,1774,887);
+      const wetLip = interval(start-.025,start+.012,t)*(1-interval(end-.006,end+.03,t));
+      if (wetLip > 0) {
+        ctx.globalAlpha = wetLip;
+        // Reveal liquid from the bottom of the neck up to the same lip point
+        // as the jet, leaving the clear part of the aperture visible.
+        ctx.beginPath();
+        ctx.moveTo(-96,lipLocalY+(lipLocalX+96)*.49-2);
+        ctx.lineTo(lipLocalX,lipLocalY-2);
+        ctx.bezierCurveTo(lipLocalX+40,lipLocalY-23,146,-53,216,-82);
+        ctx.lineTo(216,164);
+        ctx.lineTo(-96,164);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(wetNeck,-96,-81);
+      }
+      ctx.restore();
       if(t<.34){
         ctx.save();ctx.globalAlpha=1-interval(.19,.34,t);
         cap(ox,oy,lift*170,angle,size/.526,lift*4.7);ctx.restore();
       }
-      const mouth=[ox-4,oy+31],milkTop=831-level*236;
-      stream(mouth,milkTop,t,interval(.385,.44,t),interval(.865,.915,t));
-      // The last discrete drop falls away from the lip and dimples the surface.
-      if(t>.895&&t<.957){
-        const fall=clamp((t-.895)/.062);
-        const dx=mix(ox-6,699,fall),dy=mix(oy+30,milkTop,fall*fall);
-        ellipse(dx,dy,4.4,6.4);ctx.fillStyle='#f4eee3';ctx.fill();
+      if (strength > 0 && length > 0) {
+        // Crop at the current milk surface; the stream is connected even if
+        // the visitor pauses on the very first or very last pouring frame.
+        ctx.drawImage(jet,0,0,jet.width,length,
+          mouthX+(jetLeft-lipX)*scaleX,mouthY,jet.width*scaleX,contactY-mouthY);
+        const splash = strength*wet;
+        if (splash > .02) {
+          ctx.save();
+          ellipse(surface.x,top,surface.radius,surface.depth);
+          ctx.clip();
+          ctx.drawImage(contact,hitX-26*splash,contactY-10*splash,105*splash,23*splash);
+          ctx.restore();
+        }
       }
       // Keep the front rim of the actual tumbler in front of the moving liquid.
       ctx.save();ctx.beginPath();ctx.moveTo(558,553);ctx.bezierCurveTo(572,568,819,576,837,552);
       ctx.lineTo(835,563);ctx.bezierCurveTo(818,575,572,576,559,562);ctx.closePath();ctx.clip();
+      ctx.globalCompositeOperation='lighten';
       ctx.drawImage(stage,0,0,1586,992);ctx.restore();
-      // Match the selected hero photograph precisely at the signature pouring beat.
-      const match=interval(.694,.759,t)*(1-interval(.773,.832,t));
-      if(match>0){ctx.save();ctx.globalAlpha=match;ctx.drawImage(signature,0,0,1586,992);ctx.restore();}
     };
   }
 })();
