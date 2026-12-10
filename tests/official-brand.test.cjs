@@ -98,22 +98,29 @@ test('Catalog v4 uses a fresh square media stage rather than legacy cropped visu
 });
 
 
-test('customer catalogue reuses the exact public studio photographs and retains unmatched product uploads',()=>{
+test('customer catalogue uses exact ceramic platter assets in both resolutions and keeps unmatched uploads',()=>{
  const crypto=require('node:crypto'),vm=require('node:vm'),script=html('app.js');
  const source=script.slice(script.indexOf('function customerWebsitePhoto(product){'),script.indexOf('function customerPaymentLabel(value){'));
  const sandbox={URL,location:{origin:'https://customer.firstmilkventure.com'},FMV:{apiBase:'https://backend.firstmilkventure.com',escape:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;')},customerProductIllustration:()=>''};
  vm.createContext(sandbox);vm.runInContext(source,sandbox);
- for(const [key,sha] of [["milk","27ec846a53710e954df65c9842e7b4b95f83da54"],["ghee","0592c451fc2ac92c8b12c3e4e8d5779a4ef543ed"],["curd","60260b343d02b0722cacf26b2c2f211ae8368896"],["butter","321425d31757223626217a5b779db9c98d2cff69"]]){
-  const file='assets/studio/studio-'+key+'.webp',data=read(file);
+ for(const [file,sha] of [["assets/products/hero-butter-600.webp","667065dd88c76a761b01cdbb83b5f73640225d87"],["assets/products/hero-butter-900.webp","ea94f8dc8def8221409444fa0cced29b99663e53"],["assets/products/hero-curd-600.webp","3cd21c8e7ff961c80d9bf92e6d0f0a767dcb832f"],["assets/products/hero-curd-900.webp","16118d79b233d430c7f49fc01019382edf3b0367"],["assets/products/hero-ghee-600.webp","9ef965c61b3a205f11850881d46c6f6bead689e3"],["assets/products/hero-ghee-900.webp","708b63950ae863bceeb4e0bd042f5335fe61e603"],["assets/products/hero-milk-600.webp","c63ad5371ddb9d968254944cc2080b94893ac005"],["assets/products/hero-milk-900.webp","98410435633ba21a7d033e68d1c31265c6c87c54"]]){
+  const data=read(file);
   assert.equal(crypto.createHash('sha1').update('blob '+data.length).update(Buffer.from([0])).update(data).digest('hex'),sha);
   assert.equal(data.toString('ascii',8,12),'WEBP');
+ }
+ for(const key of ['milk','ghee','curd','butter']){
+  const base='assets/products/hero-'+key;
   const result=sandbox.customerProductVisual({name:'Farm Fresh '+key,image_url:'https://backend.firstmilkventure.com/media/products/original.webp'});
-  assert.ok(result.includes('src="'+file+'"'));
+  assert.ok(result.includes('src="'+base+'-900.webp"'));
+  assert.ok(result.includes(base+'-600.webp 600w, '+base+'-900.webp 900w'));
   assert.ok(result.includes('data-photo-fallback="https://backend.firstmilkventure.com/media/products/original.webp"'));
  }
  const paneer=sandbox.customerProductVisual({name:'Fresh Paneer',image_url:'https://backend.firstmilkventure.com/media/products/paneer.webp'});
- assert.match(paneer,/src="https:\/\/backend\.firstmilkventure\.com\/media\/products\/paneer\.webp"/);
+ assert.ok(paneer.includes('src="https://backend.firstmilkventure.com/media/products/paneer.webp"'));
  assert.equal(sandbox.customerWebsitePhoto({name:'Milk Powder'}),'');
  assert.equal(sandbox.customerWebsitePhoto({name:'Buttermilk'}),'');
+ assert.equal(sandbox.customerWebsitePhoto({name:'Salted Butter'}),'');
  assert.doesNotMatch(sandbox.customerProductVisual({name:'Paneer',image_url:'javascript:alert(1)'}),/javascript:/);
+ assert.ok(script.includes("photo.removeAttribute('srcset');photo.removeAttribute('sizes');photo.src=fallback"));
+ assert.ok(html('index.html').includes('assets/products/hero-milk-900.webp'));
 });

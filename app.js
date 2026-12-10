@@ -1027,13 +1027,13 @@ function customerStudioCategory(product){
 }
 function customerWebsitePhoto(product){
   const name=String(product.name || '').toLowerCase();
-  // The four photographs are the same files used in the public dairy gallery.
+  // Use the original ceramic-platter hero photographs from the public website.
   // Do not substitute a regular dairy photo for a distinct flavoured/powdered product.
   if(/\b(powder|flavou?red|chocolate|strawberry|vanilla|buttermilk|vegan|plant.based|salted|unsalted|buffalo|goat|skimmed|toned|lactose.free)\b/.test(name))return '';
-  if(/\bghee\b/.test(name))return 'assets/studio/studio-ghee.webp';
-  if(/\bbutter\b/.test(name))return 'assets/studio/studio-butter.webp';
-  if(/\b(curd|yogurt|yoghurt)\b/.test(name))return 'assets/studio/studio-curd.webp';
-  if(/\bmilk\b/.test(name))return 'assets/studio/studio-milk.webp';
+  if(/\bghee\b/.test(name))return 'assets/products/hero-ghee-900.webp';
+  if(/\bbutter\b/.test(name))return 'assets/products/hero-butter-900.webp';
+  if(/\b(curd|yogurt|yoghurt)\b/.test(name))return 'assets/products/hero-curd-900.webp';
+  if(/\bmilk\b/.test(name))return 'assets/products/hero-milk-900.webp';
   return '';
 }
 function customerProductVisual(product){
@@ -1050,8 +1050,9 @@ function customerProductVisual(product){
   const original=uploaded||'assets/products/fmv-'+type+'.svg';
   const image=websitePhoto||original;
   const fallback=websitePhoto?original:'';
+  const responsive=websitePhoto?`srcset="${FMV.escape(websitePhoto.replace('-900.webp','-600.webp'))} 600w, ${FMV.escape(websitePhoto)} 900w" sizes="(max-width: 760px) 70vw, 350px"`:'';
   // Square, uncropped imagery; reuse the same source in the details and zoom views.
-  const photo=`<img class="fmv-catalog-photo" src="${FMV.escape(image)}" width="1000" height="1000"
+  const photo=`<img class="fmv-catalog-photo" src="${FMV.escape(image)}" ${responsive} width="1000" height="1000"
     data-photo-fallback="${FMV.escape(fallback)}"
     style="display:block;width:100%;height:auto;max-width:100%;object-fit:contain;"
     alt="${FMV.escape(product.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
@@ -1269,7 +1270,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 // Image fallbacks use listeners, preserving the CSP ban on inline event handlers.
-document.addEventListener('error',event=>{const photo=event.target;if(photo instanceof HTMLImageElement && photo.classList.contains('fmv-catalog-photo')){const fallback=photo.dataset.photoFallback;if(fallback){delete photo.dataset.photoFallback;photo.src=fallback;return;}photo.hidden=true;const art=photo.parentElement?.querySelector('.customer-product-illustration');if(art)art.hidden=false;}},true);
+document.addEventListener('error',event=>{const photo=event.target;if(photo instanceof HTMLImageElement && photo.classList.contains('fmv-catalog-photo')){const fallback=photo.dataset.photoFallback;if(fallback){delete photo.dataset.photoFallback;photo.removeAttribute('srcset');photo.removeAttribute('sizes');photo.src=fallback;return;}photo.hidden=true;const art=photo.parentElement?.querySelector('.customer-product-illustration');if(art)art.hidden=false;}},true);
 document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement && event.target.classList.contains('fmv-catalog-photo')){const art=event.target.parentElement.querySelector('.customer-product-illustration');if(art)art.hidden=true;}},true);
 
 // Accessible full-product preview: opens the original asset without cropping.
@@ -1294,7 +1295,7 @@ document.addEventListener('click',event=>{
   }
   const name=card.querySelector('h4')?.textContent||'First Milk Venture product';
   const img=dialog.querySelector('img');
-  img.src=photo.currentSrc||photo.src;
+  img.src=photo.src||photo.currentSrc;
   img.alt=name;
   dialog.querySelector('p').textContent=name;
   if(!dialog.open)dialog.showModal();
