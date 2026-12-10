@@ -96,3 +96,24 @@ test('Catalog v4 uses a fresh square media stage rather than legacy cropped visu
  assert.match(page,/brand\.css\?v=20261121-catalog-v4/);
  assert.match(page,/<script defer src="app\.js\?v=[^"]+"><\/script>/);
 });
+
+
+test('customer catalogue reuses the exact public studio photographs and retains unmatched product uploads',()=>{
+ const crypto=require('node:crypto'),vm=require('node:vm'),script=html('app.js');
+ const source=script.slice(script.indexOf('function customerWebsitePhoto(product){'),script.indexOf('function customerPaymentLabel(value){'));
+ const sandbox={URL,location:{origin:'https://customer.firstmilkventure.com'},FMV:{apiBase:'https://backend.firstmilkventure.com',escape:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;')},customerProductIllustration:()=>''};
+ vm.createContext(sandbox);vm.runInContext(source,sandbox);
+ for(const [key,sha] of [["milk","27ec846a53710e954df65c9842e7b4b95f83da54"],["ghee","0592c451fc2ac92c8b12c3e4e8d5779a4ef543ed"],["curd","60260b343d02b0722cacf26b2c2f211ae8368896"],["butter","321425d31757223626217a5b779db9c98d2cff69"]]){
+  const file='assets/studio/studio-'+key+'.webp',data=read(file);
+  assert.equal(crypto.createHash('sha1').update('blob '+data.length).update(Buffer.from([0])).update(data).digest('hex'),sha);
+  assert.equal(data.toString('ascii',8,12),'WEBP');
+  const result=sandbox.customerProductVisual({name:'Farm Fresh '+key,image_url:'https://backend.firstmilkventure.com/media/products/original.webp'});
+  assert.ok(result.includes('src="'+file+'"'));
+  assert.ok(result.includes('data-photo-fallback="https://backend.firstmilkventure.com/media/products/original.webp"'));
+ }
+ const paneer=sandbox.customerProductVisual({name:'Fresh Paneer',image_url:'https://backend.firstmilkventure.com/media/products/paneer.webp'});
+ assert.match(paneer,/src="https:\/\/backend\.firstmilkventure\.com\/media\/products\/paneer\.webp"/);
+ assert.equal(sandbox.customerWebsitePhoto({name:'Milk Powder'}),'');
+ assert.equal(sandbox.customerWebsitePhoto({name:'Buttermilk'}),'');
+ assert.doesNotMatch(sandbox.customerProductVisual({name:'Paneer',image_url:'javascript:alert(1)'}),/javascript:/);
+});
