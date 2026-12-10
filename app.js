@@ -1025,25 +1025,34 @@ function customerStudioCategory(product){
   if(/milk/.test(n))return 'milk';
   return 'other';
 }
+function customerWebsitePhoto(product){
+  const name=String(product.name || '').toLowerCase();
+  // The four photographs are the same files used in the public dairy gallery.
+  // Do not substitute a regular dairy photo for a distinct flavoured/powdered product.
+  if(/\b(powder|flavou?red|chocolate|strawberry|vanilla|buttermilk|vegan|plant.based|salted|unsalted|buffalo|goat|skimmed|toned|lactose.free)\b/.test(name))return '';
+  if(/\bghee\b/.test(name))return 'assets/studio/studio-ghee.webp';
+  if(/\bbutter\b/.test(name))return 'assets/studio/studio-butter.webp';
+  if(/\b(curd|yogurt|yoghurt)\b/.test(name))return 'assets/studio/studio-curd.webp';
+  if(/\bmilk\b/.test(name))return 'assets/studio/studio-milk.webp';
+  return '';
+}
 function customerProductVisual(product){
-  let image='';
+  let uploaded='';
   try{
     if(typeof product.image_url==='string' && product.image_url.trim()){
       const url=new URL(product.image_url,product.image_url.startsWith('/media/products/')?FMV.apiBase+'/':location.origin);
-      if((url.protocol==='https:' || url.origin===location.origin) && !url.username && !url.password)image=url.href;
+      if((url.protocol==='https:' || url.origin===location.origin) && !url.username && !url.password)uploaded=url.href;
     }
   }catch(error){}
-  if(!image){
-    const n=String(product.name||'').toLowerCase();
-    const type=/ghee/.test(n)?'ghee':/curd|yogurt|yoghurt/.test(n)?'curd':/butter/.test(n)?'butter':/paneer|cheese/.test(n)?'paneer':'milk';
-    image='assets/products/fmv-'+type+'.svg';
-    // Keep actual uploaded product photos and variant-specific fallback illustrations.
-    // Studio photographs are editorial imagery, not SKU or package claims.
-  }
-  // Dedicated catalog class, independent of legacy fixed-height banner styles.
-  // Every active product photo is a square asset; explicit dimensions also
-  // reserve the expected space while mobile images are being downloaded.
+  const n=String(product.name||'').toLowerCase();
+  const type=/ghee/.test(n)?'ghee':/curd|yogurt|yoghurt/.test(n)?'curd':/butter/.test(n)?'butter':/paneer|cheese/.test(n)?'paneer':'milk';
+  const websitePhoto=customerWebsitePhoto(product);
+  const original=uploaded||'assets/products/fmv-'+type+'.svg';
+  const image=websitePhoto||original;
+  const fallback=websitePhoto?original:'';
+  // Square, uncropped imagery; reuse the same source in the details and zoom views.
   const photo=`<img class="fmv-catalog-photo" src="${FMV.escape(image)}" width="1000" height="1000"
+    data-photo-fallback="${FMV.escape(fallback)}"
     style="display:block;width:100%;height:auto;max-width:100%;object-fit:contain;"
     alt="${FMV.escape(product.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
   return customerProductIllustration(product)+photo;
@@ -1260,7 +1269,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 // Image fallbacks use listeners, preserving the CSP ban on inline event handlers.
-document.addEventListener('error',event=>{if(event.target instanceof HTMLImageElement && event.target.classList.contains('fmv-catalog-photo')){event.target.hidden=true;const art=event.target.parentElement.querySelector('.customer-product-illustration');if(art)art.hidden=false;}},true);
+document.addEventListener('error',event=>{const photo=event.target;if(photo instanceof HTMLImageElement && photo.classList.contains('fmv-catalog-photo')){const fallback=photo.dataset.photoFallback;if(fallback){delete photo.dataset.photoFallback;photo.src=fallback;return;}photo.hidden=true;const art=photo.parentElement?.querySelector('.customer-product-illustration');if(art)art.hidden=false;}},true);
 document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement && event.target.classList.contains('fmv-catalog-photo')){const art=event.target.parentElement.querySelector('.customer-product-illustration');if(art)art.hidden=true;}},true);
 
 // Accessible full-product preview: opens the original asset without cropping.
