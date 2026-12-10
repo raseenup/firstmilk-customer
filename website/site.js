@@ -49,6 +49,53 @@
     revealElements.forEach(element => observer.observe(element));
   }
 
+  // The company's own fast-start MP4 is ready to load immediately. iOS
+  // requires muted + playsInline to permit autoplay without a tap. Never show
+  // a play button or browser video controls. Poster remains if a browser blocks
+  // autoplay (e.g., Low Power Mode).
+  const brandFilm=document.getElementById('fmv-film-video');
+  if(brandFilm){
+    const frame=brandFilm.closest('.fmv-brand-film-frame');
+    brandFilm.muted=true;
+    brandFilm.defaultMuted=true;
+    brandFilm.autoplay=true;
+    brandFilm.loop=true;
+    brandFilm.playsInline=true;
+    brandFilm.controls=false;
+    let playPending=false;
+    const startFilm=()=>{
+      if(document.hidden||!brandFilm.paused||playPending)return;
+      try{
+        brandFilm.muted=true;
+        const attempt=brandFilm.play();
+        if(attempt&&typeof attempt.then==='function'){
+          playPending=true;
+          attempt.then(()=>{playPending=false;},()=>{playPending=false;});
+        }
+      }catch{
+        // Browser policy may disallow autoplay; keep the original poster.
+      }
+    };
+    brandFilm.addEventListener('playing',()=>frame?.classList.add('fmv-film-playing'));
+    brandFilm.addEventListener('pause',()=>frame?.classList.remove('fmv-film-playing'));
+    brandFilm.addEventListener('loadeddata',startFilm,{once:true});
+    brandFilm.addEventListener('canplay',startFilm,{once:true});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){
+        if(!brandFilm.paused)brandFilm.pause();
+      }else startFilm();
+    });
+    window.addEventListener('pageshow',startFilm);
+    // Safari can pause offscreen autoplay; re-attempt when the film is in view.
+    if('IntersectionObserver' in window){
+      const observer=new IntersectionObserver(entries=>{
+        if(entries.some(entry=>entry.isIntersecting))startFilm();
+      },{rootMargin:'200px 0px'});
+      observer.observe(brandFilm);
+    }
+    startFilm();
+  }
+
   // Email contact avoids introducing an unaudited public API or storing user data.
   // A verified support mailbox should be configured before publishing publicly.
   const form = document.getElementById('contact-form');

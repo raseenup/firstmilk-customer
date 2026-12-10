@@ -67,4 +67,4 @@ test('existing security policy, customer links, forms, and branding survive',()=
   assert.match(page,/id="contact-form"/);
   assert.match(page,/assets\/brand\/fmv-icon\.webp/);
 });
-test('showcase and film removed while milk pour and catalogue remain',()=>{assert.doesNotMatch(page,/id="fmv-cinema"|class="collection-viewer"|id="our-film"|Watch our film|id="fmv-film-video"/i);assert.match(page,/id="dairy-track"/);assert.match(page,/assets\/pour\/opening\.webp/);for(const key of ['milk','ghee','curd','butter'])assert.match(page,new RegExp('studio-'+key+'\\.webp'));});
+test('showcase and film links removed while original autoplay video and catalogue remain',()=>{assert.doesNotMatch(page,/id="fmv-cinema"|class="collection-viewer"|Watch our film/i);assert.doesNotMatch(page,/href="#our-film"|class="story-art reveal"/i);assert.match(page,/id="fmv-film-video"/);assert.match(page,/muted autoplay loop playsinline/);assert.match(page,/id="dairy-track"/);assert.match(page,/assets\/pour\/opening\.webp/);for(const key of ['milk','ghee','curd','butter'])assert.match(page,new RegExp('studio-'+key+'\\.webp'));});
