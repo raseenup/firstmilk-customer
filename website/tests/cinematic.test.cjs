@@ -37,6 +37,47 @@ test('product switching updates visuals, package, and accessible state',t=>{
   ghee.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
   assert.equal(w.document.getElementById('fmv-cinema').dataset.product,'curd');
 });
+test('the side menu, arrow keys, native swipe and 3D viewer share one active dairy category',t=>{
+  const w=environment(t);
+  const doc=w.document;
+  const track=doc.getElementById('dairy-track');
+  const tabs=[...doc.querySelectorAll('.category-links a')];
+  const slides=[...track.querySelectorAll('article')];
+  const previous=doc.querySelector('[data-step="-1"]');
+  const next=doc.querySelector('[data-step="1"]');
+  const status=doc.querySelector('.category-position');
+  const stage=doc.getElementById('fmv-cinema');
+  const slideWidth=340;
+
+  Object.defineProperty(track,'clientWidth',{value:slideWidth});
+  for (const [i,slide] of slides.entries()) {
+    assert.equal(tabs[i].hash,'#'+slide.id);
+    assert.match(slide.querySelector('source').srcset,new RegExp('studio-'+tabs[i].dataset.category+'\\.webp$'));
+    Object.defineProperty(slide,'offsetLeft',{value:i*slideWidth});
+  }
+  track.scrollTo=({left})=>{track.scrollLeft=left};
+
+  tabs[3].click();
+  assert.equal(track.scrollLeft,3*slideWidth);
+  assert.equal(next.disabled,true);
+  assert.equal(previous.disabled,false);
+  assert.equal(status.textContent,'4 / 4');
+
+  tabs[3].dispatchEvent(new w.KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}));
+  assert.equal(doc.activeElement,tabs[0]);
+  assert.equal(previous.disabled,true);
+  assert.equal(track.scrollLeft,0);
+
+  track.scrollLeft=slideWidth;
+  track.dispatchEvent(new w.Event('scrollend'));
+  assert.equal(stage.dataset.product,'ghee');
+  assert.equal(tabs[1].getAttribute('aria-current'),'true');
+  assert.equal(doc.querySelectorAll('.category-links [aria-current]').length,1);
+  assert.equal(doc.querySelector('[data-fmv-product="ghee"]').getAttribute('aria-pressed'),'true');
+  next.click();
+  assert.equal(track.scrollLeft,2*slideWidth);
+  assert.equal(status.textContent,'3 / 4');
+});
 test('existing security policy, customer links, forms, and branding survive',()=>{
   assert.match(page,/http-equiv="Content-Security-Policy"/);
   assert.match(page,/script-src 'self'/);

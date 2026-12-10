@@ -1,27 +1,13 @@
-@font-face {
-  font-family: Gloock;
-  src: url("assets/fonts/gloock-latin.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
 :root {
-  --midnight: #0b3048;
-  --pearl: #f2f0e9;
-  --powder: #8db9f0;
-  --lavender: #e9e8f8;
-  --neon: #b9f12f;
   --studio: #001b26;
-  --display: Gloock, Georgia, "Times New Roman", serif;
   --forest: var(--midnight);
   --forest-deep: #082435;
   --cream: var(--pearl);
   --paper: var(--pearl);
   --ink: var(--midnight);
-  --muted: #455e6c;
+  --muted: var(--muted-ink);
   --lime: var(--neon);
-  --line: #bdcbd4;
+  --line: var(--hairline);
   --nav-height: clamp(60px, 7vw, 90px);
   --page-gutter: clamp(20px, 4.4vw, 96px);
 }
@@ -145,55 +131,75 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   .pour-story .pour-motion, .pour-story .pour-hint { display: none; }
 }
 
-/* Continue the studio palette through the company's public pages. */
-.products, .story-section, .career-benefits { background: var(--pearl); }
-.products { position: relative; z-index: 1; }
-.section h2, .fmv-brand-film h2, .join-inner h2, .career-hero h1 {
-  font-family: var(--display); font-weight: 400; letter-spacing: -.045em; line-height: 1.06;
-}
-.section h2 em, .join-inner h2 em, .career-hero h1 em { color: inherit; }
-.products .section-head h2 { font-size: clamp(54px, 7vw, 105px); margin: 0; }
-.products .section-head p { color: var(--muted); max-width: 35ch; }
-.products .product-card { border-radius: 11px; border: 1px solid #0b304826; background: var(--pearl); }
-.products .product-illustration { background: #071d2e; }
-.products .product-details { background: var(--pearl); min-height: 102px; }
-.products .product-details h3 { color: var(--midnight); font: 400 clamp(18px, 2vw, 27px)/1.12 var(--display); }
-.products .product-details p, .products-foot p, .centered p, .benefit p, .story-copy p, .faq-list details p { color: var(--muted); }
-.products .card-arrow, .benefit .benefit-symbol, .benefit:nth-child(2) .benefit-symbol, .benefit:nth-child(3) .benefit-symbol { color: var(--midnight); background: var(--lavender); }
-.products .card-arrow { width: 27px; height: 27px; }
-.text-link, .eyebrow-dark, .story-quote, .faq-list summary span { color: var(--midnight); border-color: var(--powder); }
-.collection-viewer { margin-top: 30px; padding: 6px 0; border-block: 1px solid #0b304833; }
-.collection-viewer summary { cursor: pointer; width: fit-content; padding: 12px 2px; color: var(--midnight); font-weight: 650; }
-.collection-viewer .fmv-cinema { max-width: 640px; margin: 8px auto 24px; }
-.why, .faq-section, .fmv-brand-film, .career-hero { background: var(--lavender); }
-.benefit, .contact-form { background: var(--pearl); border-color: #0b304828; }
-.steps-section, .contact-section, .site-footer, .career-contact-section { background: var(--midnight); }
-.steps-section h2, .contact-section h2, .career-contact-section h2, .site-footer { color: var(--pearl); }
-.steps-section h2 em, .contact-section h2 em, .eyebrow-light, .step-num, .step-arrow { color: var(--powder); }
-.steps-intro > p, .step p, .contact-left > p, .contact-left .contact-note, .footer-links a, .footer-social p, .footer-brand p, .footer-bottom { color: var(--lavender); }
-.join-section, .story-art, .career-art { background: var(--powder); }
-.join-inner > div > span, .brand-type b { color: var(--midnight); }
-.story-sun { background: var(--pearl); }
-.story-star, .story-hand { color: var(--midnight); }
-.contact-deco { color: var(--powder); }
-.contact-deco span { color: var(--neon); }
-.btn-primary, .btn-dark { background: var(--midnight); color: var(--pearl); }
-.btn-primary:hover, .btn-dark:hover { background: #155376; }
-.contact-submit, .contact-submit:hover { background: var(--neon); color: var(--midnight); }
-.site-footer .brand-type b, .site-footer .brand-type small { color: var(--powder); }
+/* Pearl reading surfaces, midnight studio sections and lime actions. */
+.site-header { background: var(--pearl); border-color: var(--hairline); }
+.fmv-home .pour-header { background: linear-gradient(180deg, #061b29ec, #061b2900); }
+.fmv-home .pour-header.past-pour { background: var(--midnight); }
+.pour-action:hover, .contact-submit:hover { background: color-mix(in srgb, var(--neon) 79%, var(--pearl)); }
+.fmv-home .hero::after { content: none; }
+.topline-spark, .eyebrow-light, .step-num, .step-arrow { color: var(--neon); }
+.brand-type b, .brand-type small, .nav a:hover, .link-signin:hover { color: var(--midnight); }
+.nav a:hover, .link-signin:hover { text-decoration: underline; text-underline-offset: .28em; }
+.section h2, .fmv-brand-film h2, .join-inner h2, .career-hero h1 { font-family: var(--display); font-weight: 400; letter-spacing: -.045em; line-height: 1.06; }
+.section h2 em, .fmv-brand-film h2 em, .join-inner h2 em { color: inherit; }
+.why, .career-benefits, .story-section { background: var(--pearl); }
+.faq-section { background: var(--wash); }
+.benefit, .contact-form { background: var(--pearl); border-color: var(--hairline); }
+.benefit p, .centered p, .story-copy p, .faq-grid > div:first-child p, .faq-list details p { color: var(--muted-ink); }
+.benefit-grid .benefit .benefit-symbol { color: var(--midnight); background: var(--wash); border-radius: 50%; }
+.benefit-grid .benefit:nth-child(2) .benefit-symbol { background: var(--neon); }
+.text-link, .eyebrow-dark, .story-quote, .faq-list summary span { color: var(--midnight); border-color: var(--midnight); }
+.story-quote { border-color: var(--neon); }
+.faq-list, .faq-list details { border-color: var(--hairline); }
+.story-art, .career-art { display: block; position: relative; overflow: hidden; border-radius: 14px; margin: 0; background: var(--deep); }
+.story-art img, .career-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story-art > span { position: absolute; left: 22px; bottom: 20px; padding: 10px 16px; border: 1px solid #f2f0e96e; border-radius: 5px; background: #061b29c9; color: var(--pearl); font-size: 14px; }
+.story-art > span span { margin-left: 10px; color: var(--neon); }
+.steps-section, .contact-section, .career-contact-section, .site-footer, .fmv-brand-film { background: var(--midnight); color: var(--pearl); }
+.steps-section h2, .contact-left h2, .site-footer h3, .fmv-brand-film h2, .fmv-brand-film h2 em { color: var(--pearl); }
+.steps-section h2 em, .contact-section h2 em, .career-contact-section h2 em { color: var(--neon); }
+.steps-intro > p, .step p, .contact-left > p, .contact-left .contact-note, .footer-links a, .footer-social p, .footer-brand p, .footer-bottom { color: var(--on-dark); }
+.fmv-brand-film { background: var(--deep); }
+.fmv-brand-film-frame { border-color: #f2f0e933; }
+.join-section { background: var(--neon); color: var(--midnight); }
+.join-inner > div > span, .join-inner h2 { color: var(--midnight); }
+.site-footer { background: var(--deep); }
+.site-footer .brand-type, .site-footer .brand-type small, .site-footer .text-link, .site-footer .footer-legal a { color: var(--pearl); }
+.site-footer .brand-type b, .site-footer a:hover { color: var(--neon); }
 .footer-legal { display: flex; gap: 20px; flex-wrap: wrap; }
 .footer-legal a:hover { text-decoration: underline; }
-.fmv-ai-bubble, .fmv-ai-bubble:hover, .fmv-ai-send, .fmv-ai-mine { background: var(--midnight); }
-.fmv-ai-close, .fmv-ai-messages { background: var(--lavender); color: var(--midnight); }
-.fmv-ai-bubble:focus-visible, .fmv-ai-send:focus-visible { outline-color: var(--powder); }
+.btn-primary, .btn-dark { background: var(--midnight); color: var(--pearl); }
+.btn-primary:hover, .btn-dark:hover { background: var(--deep); }
+.btn-cream { color: var(--midnight); background: var(--pearl); }
+.contact-form input, .contact-form textarea, .contact-form select, .fmv-ai-question { color: var(--midnight); background: var(--pearl); border-color: var(--hairline); }
+.contact-form :is(input,textarea,select):focus, .fmv-ai-question:focus-visible { border-color: var(--midnight); box-shadow: 0 0 0 2px var(--neon); }
+.contact-form .contact-submit, .career-hero .btn-primary { background: var(--neon); color: var(--midnight); }
+#career-status, #form-message, .career-privacy, .contact-form .optional { color: var(--muted-ink); }
+#career-status.error, #form-message.error { color: var(--midnight); border-left: 3px solid currentColor; padding-left: .6em; }
+.career-hero { background: radial-gradient(ellipse at 79% 15%, #234b59, transparent 62%), var(--midnight); color: var(--pearl); }
+.career-hero h1, .career-hero h1 em { color: var(--pearl); }
+.career-hero .eyebrow { color: var(--neon); }
+.career-hero-grid p, .career-mail-notice p { color: var(--on-dark); }
+.career-hero .btn-outline { color: var(--pearl); border-color: #f2f0e970; }
+.career-hero .btn-outline:hover { background: var(--pearl); color: var(--midnight); }
+.career-art { min-height: clamp(320px,34vw,470px); max-width: none; }
+.career-art img { object-position: 50% 62%; }
+.career-mail-notice { border-color: #f2f0e949; }
+.career-mail-notice strong { color: var(--pearl); }
+.career-mail-notice > span, .menu-toggle { color: var(--midnight); background: var(--wash); }
+.fmv-ai-panel, .fmv-ai-reply { color: var(--midnight); background: var(--pearl); border-color: var(--hairline); }
+.fmv-ai-close, .fmv-ai-messages { background: var(--wash); color: var(--midnight); border-color: var(--hairline); }
+.fmv-ai-head small, .fmv-ai-description, .fmv-ai-disclaimer { color: var(--muted-ink); }
+.fmv-ai-mine { color: var(--pearl); background: var(--midnight); }
+.fmv-ai-send { color: var(--midnight); background: var(--neon); }
+.fmv-ai-support { color: var(--midnight); }
+.fmv-ai-bubble:focus-visible, .fmv-ai-send:focus-visible, .fmv-ai-close:focus-visible { outline-color: var(--midnight); box-shadow: 0 0 0 4px var(--neon); }
 .fmv-site-block, .fmv-site-block.quote { background: var(--pearl); color: var(--midnight); }
-.fmv-site-block:nth-of-type(even) { background: var(--lavender); }
-.fmv-site-block.banner { background: var(--fmv-site-brand, var(--midnight)); color: white; }
-@media (max-width: 650px) {
-  .products .product-details { min-height: 109px; padding: 15px 13px 34px; }
-  .products .card-arrow { bottom: 7px; right: 9px; }
+.fmv-site-block:nth-of-type(even) { background: var(--wash); }
+.fmv-site-block.banner { background: var(--fmv-site-brand, var(--midnight)); color: var(--pearl); }
+@media (max-width: 850px) {
+  body:not(.fmv-home) .site-header .nav { background: var(--pearl); border-color: var(--hairline); }
 }
-
 @media (scripting: none) {
   .fmv-home .pour-header { background: var(--midnight); }
 }
