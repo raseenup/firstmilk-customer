@@ -47,7 +47,9 @@
     }
     if(!isCareers){
       const hero=document.querySelector('.hero-visual'),url=imageURL(site.media_url);
-      if(hero?.classList.contains('fmv-cinema')){
+      if(document.querySelector('.pour-story')){
+        // Preserve the dedicated milk-pour visual.
+      }else if(hero?.classList.contains('fmv-cinema')){
         // Do not replace the whole interactive stage with the legacy hero image.
         // Preserve the product picker, title, pricing navigation and all fallbacks.
         window.FMVHeroMedia?.(site.hero_product_images || {}, {url:site.media_url,type:site.media_type},api);

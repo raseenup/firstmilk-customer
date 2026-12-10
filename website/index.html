@@ -26,13 +26,12 @@
   <link rel="stylesheet" href="site.css?v=20261122-mobile-ui">
   <link rel="stylesheet" href="cms.css">
   <link rel="stylesheet" href="chat.css?v=20261122-mobile-ui">
-  <link rel="stylesheet" href="brand.css?v=dairy-studio-1">
-  <link rel="stylesheet" href="cinematic.css?v=20261122-product-photos">
-  <link rel="stylesheet" href="pour.css?v=dairy-studio-1">
-  <link rel="stylesheet" href="dairy-gallery.css?v=dairy-studio-1">
+  <link rel="stylesheet" href="brand.css?v=dairy-studio-2">
+  <link rel="stylesheet" href="pour.css?v=dairy-studio-2">
+  <link rel="stylesheet" href="dairy-gallery.css?v=dairy-studio-2">
   <script defer src="pour.js?v=2"></script>
-  <script defer src="site.js?v=20261122-autoplay-film"></script>
-  <script defer src="cinematic.js?v=dairy-studio-1"></script>
+  <script defer src="site.js?v=20261210"></script>
+  <script defer src="cinematic.js?v=dairy-studio-2"></script>
   <script defer src="cms.js"></script>
   <script defer src="chat.js"></script>
 </head>
@@ -47,7 +46,7 @@
       <details class="pour-menu">
         <summary class="menu-toggle" aria-label="More navigation"><span></span><span></span><span></span></summary>
         <nav class="nav" id="main-nav" aria-label="More navigation">
-          <a href="#products">Our dairy</a><a href="#our-film">Our film</a><a href="#why-us">Why First Milk</a>
+          <a href="#products">Our dairy</a><a href="#why-us">Why First Milk</a>
           <a href="#how">How it works</a><a href="#story">Our story</a><a href="careers.html">Careers</a>
           <a href="#contact">Contact</a><a href="https://customer.firstmilkventure.com/?auth=signup">Create an account</a>
         </nav>
@@ -149,82 +148,19 @@
             <button type="button" data-step="1" aria-label="Next dairy category" aria-controls="dairy-track">→</button>
           </div>
         </div>
-        <details class="collection-viewer">
-          <summary>Explore the 3D product showcase</summary>
-        <div class="hero-visual fmv-cinema" id="fmv-cinema" data-product="milk" aria-label="Interactive 3D-style showcase of First Milk Venture dairy products">
-          <div class="fmv-cinema-lights" aria-hidden="true">
-            <span class="fmv-beam fmv-beam-left"></span>
-            <span class="fmv-beam fmv-beam-right"></span>
-            <span class="fmv-cinema-orbit orbit-one"></span>
-            <span class="fmv-cinema-orbit orbit-two"></span>
-            <span class="fmv-cinema-particle particle-one"></span>
-            <span class="fmv-cinema-particle particle-two"></span>
-            <span class="fmv-cinema-particle particle-three"></span>
-          </div>
-          <div class="fmv-3d-scene" id="fmv-3d-scene" aria-hidden="true">
-            <span class="fmv-3d-glow"></span>
-            <span class="fmv-3d-platform"></span>
-            <span class="fmv-3d-shadow"></span>
-            <div class="fmv-3d-float">
-              <div class="fmv-3d-object" id="fmv-3d-object">
-                <div class="fmv-package-cap"></div>
-                <div class="fmv-package-neck"></div>
-                <div class="fmv-package-body">
-                  <div class="fmv-package-label">
-                    <img src="assets/brand/fmv-icon.webp" width="46" height="46" alt="" loading="lazy" decoding="async">
-                    <span class="fmv-package-brand">FIRST MILK<br>VENTURE</span>
-                    <span class="fmv-package-ribbon"></span>
-                    <span class="fmv-package-title" id="fmv-package-title">FARM FRESH MILK</span>
-                    <span class="fmv-package-tag">A LITTLE FRESHNESS. EVERY DAY.</span>
-                  </div>
-                </div>
-                <span class="fmv-package-glint"></span>
-              </div>
-            </div>
-          </div>
-          <div class="fmv-cinema-copy" aria-live="polite" aria-atomic="true">
-            <span class="fmv-cinema-kicker">THE FIRST MILK COLLECTION <span aria-hidden="true">✦</span> 01 / 04</span>
-            <h2 id="fmv-cinema-product-title">Farm Fresh Milk</h2>
-            <p id="fmv-cinema-product-description">A fresh beginning, beautifully bottled.</p>
-          </div>
-          <div class="fmv-product-picker" role="group" aria-label="Choose a featured dairy product">
-            <button type="button" class="fmv-product-choice" data-fmv-product="milk" aria-pressed="true">01 <span>Milk</span></button>
-            <button type="button" class="fmv-product-choice" data-fmv-product="ghee" aria-pressed="false">02 <span>Ghee</span></button>
-            <button type="button" class="fmv-product-choice" data-fmv-product="curd" aria-pressed="false">03 <span>Curd</span></button>
-            <button type="button" class="fmv-product-choice" data-fmv-product="butter" aria-pressed="false">04 <span>Butter</span></button>
-          </div>
-          <span class="fmv-cinema-instruction">CHOOSE A PRODUCT TO EXPLORE <span aria-hidden="true">→</span></span>
-        </div>
-        </details>
+        
       </div>
     </section>
 
-    <section class="fmv-brand-film" id="our-film" aria-labelledby="fmv-film-title">
-      <div class="wrap fmv-brand-film-inner">
-        <div class="fmv-brand-film-heading reveal">
-          <h2 id="fmv-film-title">The First Milk Venture film.</h2>
-        </div>
-        <div class="fmv-brand-film-frame">
-          <video id="fmv-film-video" class="fmv-brand-film-video"
-                 poster="assets/video/fmv-film-poster.webp"
-                 muted autoplay loop playsinline webkit-playsinline
-                 preload="auto" disablepictureinpicture disableremoteplayback
-                 aria-label="First Milk Venture cinematic dairy promotional video">
-            <source src="assets/video/fmv-brand-film-mobile.mp4" type="video/mp4" media="(max-width:650px)">
-            <source src="assets/video/fmv-brand-film-720.mp4" type="video/mp4">
-            Your browser cannot display this promotional video.
-          </video>
-        </div>
-      </div>
-    </section>
+    
 
     <section class="section why" id="why-us" aria-labelledby="why-title">
       <div class="wrap">
         <div class="centered reveal"><span class="eyebrow eyebrow-dark">WHY FIRST MILK VENTURE</span><h2 id="why-title">Made for the way <em>you live.</em></h2><p>We believe the best part of the day can begin with something wonderfully simple.</p></div>
         <div class="benefit-grid">
-          <article class="benefit reveal"><span class="benefit-symbol">✳</span><h3>Thoughtfully simple</h3><p>Discover everyday essentials through a clear, easy-to-use shopping experience.</p></article>
-          <article class="benefit reveal"><span class="benefit-symbol">↻</span><h3>On your schedule</h3><p>Choose one-time orders or manage a dairy subscription that suits your routine.</p></article>
-          <article class="benefit reveal"><span class="benefit-symbol">♡</span><h3>Care in the details</h3><p>Manage orders and follow your deliveries from your customer account.</p></article>
+          <article class="benefit reveal"><span class="benefit-symbol" aria-hidden="true"></span><h3>Thoughtfully simple</h3><p>Discover everyday essentials through a clear, easy-to-use shopping experience.</p></article>
+          <article class="benefit reveal"><span class="benefit-symbol" aria-hidden="true"></span><h3>On your schedule</h3><p>Choose one-time orders or manage a dairy subscription that suits your routine.</p></article>
+          <article class="benefit reveal"><span class="benefit-symbol" aria-hidden="true"></span><h3>Care in the details</h3><p>Manage orders and follow your deliveries from your customer account.</p></article>
         </div>
       </div>
     </section>
@@ -242,7 +178,7 @@
 
     <section class="section story-section" id="story" aria-labelledby="story-title">
       <div class="wrap story-grid">
-        <a class="story-art reveal" href="#our-film"><img src="assets/video/fmv-film-poster.webp" width="896" height="512" alt="Dairy cows in a pasture at sunrise, from the First Milk Venture film" loading="lazy" decoding="async"><span>Watch our film <span class="link-arrow" aria-hidden="true"></span></span></a>
+        
         <div class="story-copy reveal"><span class="eyebrow eyebrow-dark">OUR STORY</span><h2 id="story-title">Good mornings are <em>made together.</em></h2><p>First Milk Venture was created around a simple idea: everyday food shopping should feel easier, warmer, and more personal.</p><p>We're building a thoughtful space for dairy favourites, flexible choices and convenient customer service — one happy routine at a time.</p><div class="story-quote">“The best days begin with the little things.”</div></div>
       </div>
     </section>
