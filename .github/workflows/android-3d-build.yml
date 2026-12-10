@@ -1,9 +1,21 @@
-name: Build FMV customer 360-degree Android debug APK
+name: Build FMV customer Android debug APK
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'studio-catalog.js'
+      - 'studio-theme.css'
+      - 'app.js'
+      - 'index.html'
+      - 'assets/studio/**'
+      - 'android-app/**'
+      - '.github/workflows/android-3d-build.yml'
   pull_request:
     paths:
-      - 'immersive-3d.js'
-      - 'immersive-3d.css'
+      - 'studio-catalog.js'
+      - 'studio-theme.css'
+      - 'app.js'
+      - 'assets/studio/**'
       - 'index.html'
       - 'android-app/**'
       - '.github/workflows/android-3d-build.yml'
@@ -27,8 +39,8 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
-      - name: Validate 3D script
-        run: node --check immersive-3d.js
+      - name: Validate customer catalog and app scripts
+        run: node --check studio-catalog.js && node --check app.js
       - name: Install Capacitor dependencies
         working-directory: android-app
         run: npm install --no-audit --no-fund
@@ -62,7 +74,10 @@ jobs:
               with zipfile.ZipFile(artifact) as package:
                   names = [name.lower() for name in package.namelist()]
                   assert not any(n.endswith(('.jks','.keystore','.p12','.pfx','.pem')) for n in names), artifact
-                  assert any(n.endswith('/public/immersive-3d.js') for n in names), artifact
+                  for required in ('index.html', 'app.js', 'config.js', 'portal-core.js', 'studio-catalog.js', 'studio-theme.css', 'assets/studio/studio-milk.webp'):
+                      assert any(n.endswith('/public/' + required) for n in names), f'{artifact}: missing {required}'
+                  for removed in ('immersive-3d.js', 'immersive-3d.css'):
+                      assert not any(n.endswith('/public/' + removed) for n in names), f'{artifact}: unexpected {removed}'
           PY
       - name: Require APK to stay under 200 MB
         run: |
@@ -74,7 +89,7 @@ jobs:
       - name: Upload installable Android debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: fmv-customer-360-3d-debug-apk
+          name: fmv-customer-debug-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
