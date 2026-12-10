@@ -26,7 +26,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="brand.css?v=20261121-catalog-v4">
     <link rel="stylesheet" href="product-information.css?v=20261121-quantity-fast">
-    <link rel="stylesheet" href="immersive-3d.css?v=20261122-3d1">
+    <link rel="stylesheet" href="studio-theme.css?v=20261210">
 </head>
 <body data-portal="customer" class="bg-gray-50 font-sans min-h-screen pb-24">
     <!-- Top Header Bar -->
@@ -71,7 +71,7 @@
                 <div class="customer-hero-actions"><button type="button" onclick="switchTab('home')">Explore the catalog <svg class="customer-inline-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" onclick="showCustomerTracking()">Your deliveries</button></div>
                 <div class="customer-hero-tags"><span>One-time orders</span><span>Flexible subscriptions</span><span>Easy checkout</span></div>
             </div>
-            <div class="customer-hero-art" aria-hidden="true"><div class="customer-art-orbit"></div><svg viewBox="0 0 320 280" fill="none"><ellipse cx="165" cy="244" rx="106" ry="13" fill="#09272c" opacity=".26"/><path d="M142 61h57l20 43v111c0 13-11 23-24 23h-48c-13 0-24-10-24-23V104l19-43Z" fill="#f4f8f4"/><path d="m142 61 12-23h35l10 23h-57Z" fill="#f9cc70"/><path d="M149 39h42v-9c0-5-4-9-9-9h-24c-5 0-9 4-9 9v9Z" fill="#f2b74b"/><path d="M124 123h94v70h-94z" fill="#087f63"/><path d="M171 139c-9 12-17 20-17 29a17 17 0 1 0 34 0c0-9-8-17-17-29Z" fill="#bfe6cc"/><path d="M171 178c0-12 5-20 13-22-1 10-6 18-13 22Z" fill="#102f32"/><path d="M107 158c-23-1-44 18-44 43 26 1 45-16 44-43Z" fill="#badb9a"/><path d="M83 223c4-20 15-33 30-39" stroke="#badb9a" stroke-width="6" stroke-linecap="round"/><circle cx="251" cy="79" r="23" fill="#f9cc70"/><path d="m241 79 7 7 13-15" stroke="#102f32" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="customer-art-caption">FRESH ROUTINES.<br>HAPPIER DAYS.</span></div>
+            <div class="customer-hero-art"><img src="assets/studio/studio-milk.webp" width="600" height="600" alt="First Milk Venture dairy collection studio photograph" decoding="async"></div>
         </section>
         <section id="fmv-location-ads" class="fmv-location-ads" aria-label="First Milk news and promotions" hidden></section>
 
@@ -84,16 +84,16 @@
                 </div>
                 <button class="customer-subtle-button" onclick="openSearchModal()">Find a product <svg class="customer-inline-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             </div>
-            <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div class="studio-catalog-layout"><aside class="studio-category-rail" aria-label="Product categories"><h4>Collection</h4><div id="studio-category-buttons" role="group" aria-label="Filter products"></div></aside><div class="studio-catalog-content"><p id="studio-catalog-status" role="status" aria-live="polite"></p><div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 <!-- Populated dynamically -->
-            </div>
+            </div></div></div>
         </section>
 
-        <aside class="fmv-brand-note" aria-label="A little First Milk inspiration"><span class="fmv-note-mark" aria-hidden="true">✦</span><div><span class="fmv-note-eyebrow">A LITTLE GOODNESS, EVERY DAY</span><p>Fresh choices. Brighter mornings.</p></div><span class="fmv-note-caption">Good food. Good days.</span></aside>
+        <aside class="fmv-brand-note" aria-label="A little First Milk inspiration"><span class="fmv-note-mark" aria-hidden="true"></span><div><span class="fmv-note-eyebrow">A LITTLE GOODNESS, EVERY DAY</span><p>Fresh choices. Brighter mornings.</p></div><span class="fmv-note-caption">Good food. Good days.</span></aside>
 
         <!-- Order Status & Subscription Status Dashboard Content -->
         <section class="customer-deliveries bg-white rounded-3xl border border-gray-200 p-6 shadow-sm space-y-4" aria-label="Your subscriptions and orders">
-            <div class="customer-section-heading"><div><span class="customer-eyebrow">YOUR FRESH ROUTINE</span><h3>All your deliveries, in view</h3><p>Subscriptions and recent orders, together in one place.</p></div><span class="customer-section-mark" aria-hidden="true">↗</span></div>
+            <div class="customer-section-heading"><div><span class="customer-eyebrow">YOUR FRESH ROUTINE</span><h3>All your deliveries, in view</h3><p>Subscriptions and recent orders, together in one place.</p></div></div>
             <div class="customer-delivery-grid grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="customer-subscription-column bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100 space-y-3">
                     <span class="customer-column-title">Your subscriptions</span>
@@ -584,12 +584,12 @@
         </div>
     </div>
 
-    <script defer src="app.js?v=20261124-session"></script>
+    <script defer src="app.js?v=20261210-studio"></script>
     <script defer src="product-information.js?v=20261121-quantity-fast"></script>
     <script defer src="experience.js?v=20261121-fast-media"></script>
     <script defer src="workspace.js"></script>
     <script defer src="orders.js"></script>
     <script defer src="customer-features.js"></script>
-    <script defer src="immersive-3d.js?v=20261122-3d1"></script>
+    <script defer src="studio-catalog.js?v=20261210"></script>
 </body>
 </html>

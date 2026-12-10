@@ -29,7 +29,7 @@ const entries=new Set(['index.html','manifest.webmanifest']);
 for(const match of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["'](?:\.\/)?([a-zA-Z0-9][\w.-]*\.(?:js|css))(?:[?#][^"']*)?["']/gi)){
   entries.add(match[1]);
 }
-if(!entries.has('immersive-3d.js') || !entries.has('immersive-3d.css'))throw new Error('Missing 360-degree scene entry points.');
+if(!entries.has('config.js'))throw new Error('Missing portal configuration entry point.');
 await rm(out,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 for(const entry of entries){

@@ -1015,6 +1015,16 @@ function customerProductIllustration(product){
   };
   return `<svg class="customer-product-illustration" data-product-illustration="${category}" viewBox="0 0 160 145" fill="none" aria-hidden="true">${drawings[category]}</svg>`;
 }
+function customerStudioCategory(product){
+  const name=String(product.category || '')+' '+String(product.name || '');
+  const n=name.toLowerCase();
+  if(/ghee/.test(n))return 'ghee';
+  if(/butter/.test(n))return 'butter';
+  if(/curd|yogurt|yoghurt/.test(n))return 'curd';
+  if(/paneer|cheese/.test(n))return 'paneer';
+  if(/milk/.test(n))return 'milk';
+  return 'other';
+}
 function customerProductVisual(product){
   let image='';
   try{
@@ -1027,6 +1037,8 @@ function customerProductVisual(product){
     const n=String(product.name||'').toLowerCase();
     const type=/ghee/.test(n)?'ghee':/curd|yogurt|yoghurt/.test(n)?'curd':/butter/.test(n)?'butter':/paneer|cheese/.test(n)?'paneer':'milk';
     image='assets/products/fmv-'+type+'.svg';
+    // Keep actual uploaded product photos and variant-specific fallback illustrations.
+    // Studio photographs are editorial imagery, not SKU or package claims.
   }
   // Dedicated catalog class, independent of legacy fixed-height banner styles.
   // Every active product photo is a square asset; explicit dimensions also
@@ -1059,7 +1071,7 @@ async function loadProducts(supplied){if(!FMV.user)return;return FMV.guard(async
 });}
 function renderProducts(){
   const e=FMV.escape;
-  FMV.setHTML('product-grid',productsCatalog.map((p,index)=>`<article class="customer-product-card fmv-catalog-card-v4" data-tone="${index%3}" data-catalog-version="4">
+  FMV.setHTML('product-grid',productsCatalog.map((p,index)=>`<article class="customer-product-card fmv-catalog-card-v4" data-tone="${index%3}" data-catalog-version="4" data-studio-category="${customerStudioCategory(p)}">
     <div class="fmv-catalog-media" aria-label="Full product photo">
       ${customerProductVisual(p)}
       <span class="fmv-catalog-stock ${p.stock_quantity>0?'':'is-out'}">${p.stock_quantity>0?'In stock':'Out of stock'}</span>
