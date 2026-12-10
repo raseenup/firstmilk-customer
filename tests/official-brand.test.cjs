@@ -105,7 +105,7 @@ test('customer catalogue reuses the exact public studio photographs and retains 
  vm.createContext(sandbox);vm.runInContext(source,sandbox);
  for(const [key,sha] of [["milk","27ec846a53710e954df65c9842e7b4b95f83da54"],["ghee","0592c451fc2ac92c8b12c3e4e8d5779a4ef543ed"],["curd","60260b343d02b0722cacf26b2c2f211ae8368896"],["butter","321425d31757223626217a5b779db9c98d2cff69"]]){
   const file='assets/studio/studio-'+key+'.webp',data=read(file);
-  assert.equal(crypto.createHash('sha1').update('blob '+data.length+'\\0').update(data).digest('hex'),sha);
+  assert.equal(crypto.createHash('sha1').update('blob '+data.length).update(Buffer.from([0])).update(data).digest('hex'),sha);
   assert.equal(data.toString('ascii',8,12),'WEBP');
   const result=sandbox.customerProductVisual({name:'Farm Fresh '+key,image_url:'https://backend.firstmilkventure.com/media/products/original.webp'});
   assert.ok(result.includes('src="'+file+'"'));
