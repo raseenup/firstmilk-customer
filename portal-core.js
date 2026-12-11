@@ -323,6 +323,16 @@
     gateMessage(challenge?'Enter the six-digit code from your email. It expires after five minutes.':signup && portal()==='driver'?'Driver accounts need email verification and administrator approval.':signup && portal()==='admin'?'Use the invitation issued for your email address.':'');
     updateChallengeClock();
   }
+  async function passkeySignIn(ceremony){
+    if(portal()!=='customer'||location.origin!=='https://customer.firstmilkventure.com'||authMode!=='signin'||challenge||authBusy||user)return false;
+    const generation=authGeneration;authBusy=true;updateChallengeClock();
+    try{
+      const result=await ceremony();
+      if(generation!==authGeneration||user)return false;
+      useChallenge(result);document.getElementById('fmv-auth-otp').focus();return true;
+    }catch(e){if(generation===authGeneration)gateMessage(e.name==='NotAllowedError'?'Device verification cancelled. Use password or try again.':e.message,true);return false;}
+    finally{authBusy=false;updateChallengeClock();}
+  }
   async function submitAuth(event){
     event.preventDefault();if(authBusy)return;authBusy=true;
     const generation=authGeneration,btn=document.getElementById('fmv-auth-submit');btn.disabled=true;
@@ -491,7 +501,7 @@
     dialog.addEventListener('close',()=>{resetChallenge='';resetToken='';dialog.remove();},{once:true});
   }
   function empty(message='No records yet.'){return '<p class="fmv-empty">'+escape(message)+'</p>';}
-  window.FMV={apiBase,request,snapshot,refresh,escape,val,money,setHTML,notice,guard,download,pay,empty,logout,lock,readFile,media,otpDigits,
+  window.FMV={apiBase,request,snapshot,refresh,escape,val,money,setHTML,notice,guard,download,pay,empty,logout,lock,readFile,media,otpDigits,passkeySignIn,
     showAuth:mode=>{lock();setMode(mode || 'signin');},get user(){return user;},get sessionId(){return sessionId();},get token(){return sessionId();},get portal(){return portal();}};
   // Preserve the original event attributes in source, but execute only named, trusted
   // application actions through listeners. No eval, Function constructor or inline
