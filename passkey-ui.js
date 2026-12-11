@@ -27,30 +27,61 @@ async function ceremony(mode,button){
   const registration=mode==='register';
   const publicKey=options(start.options,registration);
   const credential=registration?await navigator.credentials.create({publicKey}):await navigator.credentials.get({publicKey});
-  const result=await FMV.request(prefix+'/finish',{method:'POST',body:{challenge_id:start.challenge_id,credential:serialize(credential)}});
+  const result=await FMV.request(prefix+'/finish',{method:'POST',body:{challenge_id:start.challenge_id,credential:serialize(credential),direct_session:!registration}});
   button.dataset.stage='verified';return result;
  }finally{setTimeout(()=>{delete button.dataset.stage;},800);}
 }
-function mount(){
- const fields=$('fmv-auth-credentials'),tabs=$('fmv-auth-fields');
- if(!fields||!tabs||$('fmv-passkey-login'))return;
- const login=document.createElement('button');login.type='button';login.id='fmv-passkey-login';login.className='fmv-passkey-button';login.innerHTML=face+'<span>Sign in with device passkey<small>Face ID, Touch ID or device verification · email OTP follows</small></span>';
- fields.append(login);
- function sync(){login.hidden=$('fmv-tab-signin')?.getAttribute('aria-selected')!=='true';}
+let supported=false,available=false,active=null,epoch=0;
+function mountLogin(){
+ const fields=$('fmv-auth-credentials');if(!fields||$('fmv-passkey-login'))return;
+ const login=document.createElement('button');login.type='button';login.id='fmv-passkey-login';login.className='fmv-passkey-button';login.innerHTML=face+'<span>Sign in with Face ID / passkey<small>Secure device verification</small></span>';fields.append(login);
+ function sync(){login.hidden=!supported||!available||$('fmv-tab-signin')?.getAttribute('aria-selected')!=='true';}
  new MutationObserver(sync).observe($('fmv-tab-signin'),{attributes:true,attributeFilter:['aria-selected']});sync();
  login.addEventListener('click',async()=>{if(busy)return;busy=true;login.disabled=true;try{await FMV.passkeySignIn(()=>ceremony('login',login));}finally{busy=false;login.disabled=false;}});
- const attach=()=>{
-  const menu=document.querySelector('[data-profile-area="menu"]');if(!menu||$('fmv-passkey-settings'))return;
-  const panel=document.createElement('section');panel.id='fmv-passkey-settings';panel.className='fmv-work-card';
-  panel.innerHTML='<h3>Device sign-in</h3><p class="fmv-small">Register a passkey after a fresh email-verified sign-in. Device verification does not replace email OTP.</p><button type="button" class="fmv-passkey-button" data-add>'+face+'<span>Set up device passkey</span></button><button type="button" class="fmv-btn secondary" data-revoke>Remove all passkeys</button>';
-  menu.querySelector('.fmv-profile-logout')?.before(panel);
-  panel.querySelector('[data-add]').addEventListener('click',async e=>{if(busy||!FMV.user)return;const b=e.currentTarget;busy=true;b.disabled=true;try{const r=await ceremony('register',b);FMV.notice(r.message);}catch(error){FMV.notice(error.name==='NotAllowedError'?'Device verification cancelled.':error.message,true);}finally{busy=false;b.disabled=false;}});
-  panel.querySelector('[data-revoke]').addEventListener('click',async e=>{if(busy||!FMV.user||!confirm('Remove all device passkeys for this account? Password and email OTP will still work.'))return;const b=e.currentTarget;busy=true;b.disabled=true;try{const r=await FMV.request('/auth/passkey/all',{method:'DELETE'});FMV.notice(r.message);}catch(error){FMV.notice(error.message,true);}finally{busy=false;b.disabled=false;}});
- };
- attach();document.addEventListener('fmv:authenticated',attach);
 }
+function paint(){
+ const toggle=$('fmv-face-toggle');if(!toggle)return;
+ toggle.disabled=busy||!available||active===null||!FMV.user||(!supported&&!active);
+ toggle.setAttribute('aria-pressed',String(active===true));
+ toggle.querySelector('.fmv-toggle-state').textContent=active===null?'—':active?'On':'Off';
+ $('fmv-security-device-note').textContent=!available?'Device sign-in is currently unavailable.':active===null?'Checking account security…':active?'Enabled for this account. Switching off removes all registered device passkeys.':!supported?'This browser cannot enroll a device passkey. Password and email OTP remain available.':'Enable after a recent password and email OTP sign-in. Your device may use Face ID, Touch ID or its passcode.';
+}
+async function refresh(){
+ const current=++epoch,owner=FMV.user?.id;active=null;paint();if(!owner||!available)return;
+ try{const r=await FMV.request('/auth/passkey/account');if(current===epoch&&FMV.user?.id===owner)active=r.active===true;}
+ catch(e){if(current===epoch&&FMV.user?.id===owner&&$('fmv-security-error'))$('fmv-security-error').textContent=e.message;}
+ finally{if(current===epoch)paint();}
+}
+function mountSecurity(){
+ const panel=$('fmv-security-area');if(!panel||$('fmv-face-toggle'))return;
+ panel.innerHTML='<section class="fmv-work-card fmv-security-card"><h3>Face ID &amp; device sign-in</h3><button type="button" id="fmv-face-toggle" class="fmv-motion-toggle fmv-motion-theme fmv-face-toggle" aria-label="Face ID / device passkey" aria-pressed="false" disabled><span class="fmv-face-label">'+face+'<span>Face ID</span></span><span class="fmv-toggle-track" aria-hidden="true"><span class="fmv-toggle-state">—</span><span class="fmv-toggle-knob"></span></span></button><p id="fmv-security-device-note" class="fmv-small"></p><p id="fmv-security-error" class="fmv-security-error" role="status"></p></section><section class="fmv-work-card fmv-security-card"><h3>Change password</h3><form id="fmv-change-password"><label>Current password<input name="current_password" type="password" autocomplete="current-password" maxlength="128" required></label><label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><label>Confirm new password<input name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><p class="fmv-small">Use 10–128 characters, including uppercase, lowercase, number and special character. Changing your password signs out all devices and removes existing passkeys.</p><p id="fmv-password-change-error" class="fmv-security-error" role="alert"></p><button type="submit" class="fmv-security-save">Update password</button></form></section>';
+ const toggle=$('fmv-face-toggle'),form=$('fmv-change-password');
+ toggle.addEventListener('click',async()=>{
+  if(busy||!FMV.user||active===null||!available||(!supported&&!active))return;
+  const owner=FMV.user.id;
+  if(active&&!confirm('Turn off Face ID for this account and remove all registered passkeys? Password and email OTP will still work.'))return;
+  busy=true;paint();$('fmv-security-error').textContent='';
+  try{const r=active?await FMV.request('/auth/passkey/all',{method:'DELETE'}):await ceremony('register',toggle);if(FMV.user?.id===owner)FMV.notice(r.message);}
+  catch(e){if(FMV.user?.id===owner)$('fmv-security-error').textContent=e.name==='NotAllowedError'?'Device verification cancelled.':e.message;}
+  finally{busy=false;if(FMV.user?.id===owner)await refresh();}
+ });
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(busy||!FMV.user)return;
+  const error=$('fmv-password-change-error'),button=form.querySelector('[type=submit]'),owner=FMV.user.id;
+  error.textContent='';const current=form.elements.current_password.value,next=form.elements.new_password.value;
+  if(next!==form.elements.confirm_password.value){error.textContent='The new passwords do not match.';return;}
+  if(!confirm('Change password and sign out all devices? Existing passkeys will be removed.'))return;
+  busy=true;button.disabled=true;paint();
+  try{const result=await FMV.request('/auth/password/change',{method:'POST',body:{current_password:current,new_password:next}});form.reset();if(FMV.user?.id===owner){await FMV.logout();FMV.notice(result.message);}}
+  catch(e){if(FMV.user?.id===owner)error.textContent=e.message;}
+  finally{busy=false;button.disabled=false;paint();}
+ });
+ paint();
+}
+document.addEventListener('fmv:security-open',()=>{mountSecurity();refresh();});
+document.addEventListener('fmv:locked',()=>{epoch++;active=null;$('fmv-change-password')?.reset();for(const id of ['fmv-security-error','fmv-password-change-error'])if($(id))$(id).textContent='';paint();});
 document.addEventListener('DOMContentLoaded',async()=>{
- if(location.origin!==ORIGIN||!window.PublicKeyCredential||!navigator.credentials)return;
- try{if(!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())return;const status=await FMV.request('/auth/passkey/status');if(status.enabled===true)mount();}catch{/* Password/OTP remains available. */}
+ mountSecurity();if(location.origin!==ORIGIN)return;
+ try{supported=!!(window.PublicKeyCredential&&navigator.credentials&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());const status=await FMV.request('/auth/passkey/status');available=status.enabled===true;if(available&&supported)mountLogin();if(FMV.user)await refresh();else paint();}catch{paint();}
 });
 })();
