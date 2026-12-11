@@ -1146,6 +1146,7 @@ async function checkoutCart(){
     window.FMVExperience?.navigate('profile','orders');
     refreshCustomer();
     if(result.order.payment_method==='Online')await FMV.pay(result.order.id);
+    window.FMVMotion?.offerRating(result.order);
   });
   fmvCheckoutBusy=false;if(checkoutButton){checkoutButton.disabled=!cart.length;checkoutButton.textContent='Continue to checkout →';}
 }

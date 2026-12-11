@@ -8,10 +8,18 @@
   function applyPreferences(){
     document.documentElement.dataset.theme=preferences.dark_mode?'dark':'light';
     try{localStorage.setItem('fmv_theme_'+FMV.portal,preferences.dark_mode?'dark':'light');}catch(error){}
-    for(const button of document.querySelectorAll('[data-workspace-action="theme"]')){button.textContent='Dark mode: '+(preferences.dark_mode?'On':'Off');button.setAttribute('aria-pressed',String(preferences.dark_mode));}
-    for(const button of document.querySelectorAll('[data-workspace-action="sound"]')){button.textContent='Notification sound: '+(preferences.notification_sound?'On':'Off');button.setAttribute('aria-pressed',String(preferences.notification_sound));}
+    for(const [action,label,enabled] of [['theme','Dark mode',preferences.dark_mode],['sound','Notification sound',preferences.notification_sound]]){
+      for(const button of document.querySelectorAll('[data-workspace-action="'+action+'"]')){
+        button.setAttribute('aria-pressed',String(enabled));
+        if(button.querySelector('.fmv-toggle-state'))button.querySelector('.fmv-toggle-state').textContent=enabled?'On':'Off';
+        else button.textContent=label+': '+(enabled?'On':'Off');
+      }
+    }
   }
-  function settingsMarkup(){return '<div class="fmv-settings-controls"><button type="button" class="fmv-btn secondary" data-workspace-action="theme">Dark mode: Off</button><button type="button" class="fmv-btn secondary" data-workspace-action="sound">Notification sound: Off</button></div>';}
+  function settingsMarkup(){
+    const toggle=(action,label,enabled)=>'<button type="button" class="fmv-motion-toggle fmv-motion-'+action+'" data-workspace-action="'+action+'" aria-pressed="'+Boolean(enabled)+'"><span class="fmv-toggle-label">'+label+'</span><span class="fmv-toggle-track" aria-hidden="true"><span class="fmv-toggle-state">'+(enabled?'On':'Off')+'</span><span class="fmv-toggle-knob"></span></span></button>';
+    return '<div class="fmv-settings-controls">'+toggle('theme','Dark mode',preferences.dark_mode)+toggle('sound','Notification sound',preferences.notification_sound)+'</div>';
+  }
   function chime(){
     if(!audio || audio.state!=='running' || !preferences.notification_sound)return;
     const oscillator=audio.createOscillator(),gain=audio.createGain();oscillator.connect(gain);gain.connect(audio.destination);

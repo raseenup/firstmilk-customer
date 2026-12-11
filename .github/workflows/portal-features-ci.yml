@@ -33,6 +33,7 @@ jobs:
       - name: Validate original and additive JavaScript
         run: |
           node --check 'app.js'
+          node --check 'motion-ui.js'
           node --check 'studio-catalog.js'
           node --check 'experience.js'
           node --check 'product-information.js'
@@ -46,4 +47,4 @@ jobs:
       - name: Install browser-test dependencies
         run: npm install --no-save jsdom@27.2.0
       - name: Run shared portal browser tests
-        run: node --test tests/studio-catalog.test.cjs tests/android-stage.test.cjs tests/official-brand.test.cjs tests/return-quality-ui.test.cjs tests/return-collection-ui.test.cjs tests/portal-core.test.cjs tests/returned-orders.test.cjs tests/product-information-ux.test.cjs website/tests/chat.test.cjs website/tests/cinematic.test.cjs
+        run: node --test tests/motion-ui.test.cjs tests/studio-catalog.test.cjs tests/android-stage.test.cjs tests/official-brand.test.cjs tests/return-quality-ui.test.cjs tests/return-collection-ui.test.cjs tests/portal-core.test.cjs tests/returned-orders.test.cjs tests/product-information-ux.test.cjs website/tests/chat.test.cjs website/tests/cinematic.test.cjs
