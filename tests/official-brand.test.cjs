@@ -98,7 +98,7 @@ test('Catalog v4 uses a fresh square media stage rather than legacy cropped visu
 });
 
 
-test('customer catalogue uses exact ceramic platter assets in both resolutions and keeps unmatched uploads',()=>{
+test('customer catalogue prioritizes latest administrator uploads and retains verified website fallback assets',()=>{
  const crypto=require('node:crypto'),vm=require('node:vm'),script=html('app.js');
  const source=script.slice(script.indexOf('function customerWebsitePhoto(product){'),script.indexOf('function customerPaymentLabel(value){'));
  const sandbox={URL,location:{origin:'https://customer.firstmilkventure.com'},FMV:{apiBase:'https://backend.firstmilkventure.com',escape:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;')},customerProductIllustration:()=>''};
@@ -111,9 +111,20 @@ test('customer catalogue uses exact ceramic platter assets in both resolutions a
  for(const key of ['milk','ghee','curd','butter']){
   const base='assets/products/hero-'+key;
   const result=sandbox.customerProductVisual({name:'Farm Fresh '+key,image_url:'https://backend.firstmilkventure.com/media/products/original.webp'});
-  assert.ok(result.includes('src="'+base+'-900.webp"'));
-  assert.ok(result.includes(base+'-600.webp 600w, '+base+'-900.webp 900w'));
-  assert.ok(result.includes('data-photo-fallback="https://backend.firstmilkventure.com/media/products/original.webp"'));
+  assert.ok(result.includes('src="https://backend.firstmilkventure.com/media/products/original.webp"'));
+  assert.ok(!result.includes('srcset='));
+  assert.ok(result.includes('data-photo-fallback="'+base+'-900.webp"'));
+  const relative=sandbox.customerProductVisual({name:'Farm Fresh '+key,image_url:'/media/products/MEDIA-new-upload'});
+  assert.ok(relative.includes('src="https://backend.firstmilkventure.com/media/products/MEDIA-new-upload"'));
+  const changed=sandbox.customerProductVisual({name:'Farm Fresh '+key,image_url:'/media/products/MEDIA-replacement'});
+  assert.ok(changed.includes('src="https://backend.firstmilkventure.com/media/products/MEDIA-replacement"'));
+  assert.ok(!changed.includes('MEDIA-new-upload'));
+  const noUpload=sandbox.customerProductVisual({name:'Farm Fresh '+key});
+  assert.ok(noUpload.includes('src="'+base+'-900.webp"'));
+  assert.ok(noUpload.includes(base+'-600.webp 600w, '+base+'-900.webp 900w'));
+  assert.ok(noUpload.includes('data-photo-fallback="assets/products/fmv-'+key+'.svg"'));
+  const unsafe=sandbox.customerProductVisual({name:'Farm Fresh '+key,image_url:'javascript:alert(1)'});
+  assert.ok(unsafe.includes('src="'+base+'-900.webp"'));
  }
  const paneer=sandbox.customerProductVisual({name:'Fresh Paneer',image_url:'https://backend.firstmilkventure.com/media/products/paneer.webp'});
  assert.ok(paneer.includes('src="https://backend.firstmilkventure.com/media/products/paneer.webp"'));
