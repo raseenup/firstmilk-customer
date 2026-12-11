@@ -1041,16 +1041,17 @@ function customerProductVisual(product){
   try{
     if(typeof product.image_url==='string' && product.image_url.trim()){
       const url=new URL(product.image_url,product.image_url.startsWith('/media/products/')?FMV.apiBase+'/':location.origin);
-      if((url.protocol==='https:' || url.origin===location.origin) && !url.username && !url.password)uploaded=url.href;
+      if((url.protocol==='https:' || (url.protocol==='http:' && ['localhost','127.0.0.1'].includes(url.hostname))) && !url.username && !url.password)uploaded=url.href;
     }
   }catch(error){}
   const n=String(product.name||'').toLowerCase();
   const type=/ghee/.test(n)?'ghee':/curd|yogurt|yoghurt/.test(n)?'curd':/butter/.test(n)?'butter':/paneer|cheese/.test(n)?'paneer':'milk';
   const websitePhoto=customerWebsitePhoto(product);
-  const original=uploaded||'assets/products/fmv-'+type+'.svg';
-  const image=websitePhoto||original;
-  const fallback=websitePhoto?original:'';
-  const responsive=websitePhoto?`srcset="${FMV.escape(websitePhoto.replace('-900.webp','-600.webp'))} 600w, ${FMV.escape(websitePhoto)} 900w" sizes="(max-width: 760px) 70vw, 350px"`:'';
+  // Admin uploads are authoritative; bundled website artwork is only a fallback.
+  const defaultPhoto='assets/products/fmv-'+type+'.svg';
+  const image=uploaded||websitePhoto||defaultPhoto;
+  const fallback=uploaded?(websitePhoto||defaultPhoto):websitePhoto?defaultPhoto:'';
+  const responsive=!uploaded&&websitePhoto?`srcset="${FMV.escape(websitePhoto.replace('-900.webp','-600.webp'))} 600w, ${FMV.escape(websitePhoto)} 900w" sizes="(max-width: 760px) 70vw, 350px"`:'';
   // Square, uncropped imagery; reuse the same source in the details and zoom views.
   const photo=`<img class="fmv-catalog-photo" src="${FMV.escape(image)}" ${responsive} width="1000" height="1000"
     data-photo-fallback="${FMV.escape(fallback)}"
