@@ -329,6 +329,7 @@
     try{
       if(challenge){
         if(challengeNow()>=pending.expires_at)throw new Error('Verification code expired. Choose Start again.');
+        document.dispatchEvent(new CustomEvent('fmv:otp-motion',{detail:'verifying'}));
         const result=await request('/auth/verify-otp',{method:'POST',body:{challenge_id:challenge,otp:val('fmv-auth-otp')}});
         if(generation!==authGeneration)return;
         if(result.pending_approval){
@@ -338,6 +339,7 @@
         }
         if(!acceptSession(result))throw new Error('The session could not be confirmed. Start sign-in again.');
         user=result.user;clearChallenge();unlock();
+        document.dispatchEvent(new CustomEvent('fmv:otp-motion',{detail:'verified'}));
       }else{
         const signup=authMode==='signup';
         if(signup){const message=signupPasswordMessage(document.getElementById('fmv-auth-password').value);if(message)throw new Error(message);}
@@ -348,7 +350,7 @@
         if(!signup)persistRememberedIdentifier();
         document.getElementById('fmv-auth-password').value='';useChallenge(result);document.getElementById('fmv-auth-otp').focus();
       }
-    }catch(e){if(generation===authGeneration){if(!challenge && authMode==='signup' && e.status===409)showExistingAccount(e.message);else gateMessage(e.message,true);}}finally{authBusy=false;btn.disabled=false;updateChallengeClock();}
+    }catch(e){if(generation===authGeneration){document.dispatchEvent(new CustomEvent('fmv:otp-motion',{detail:'idle'}));if(!challenge && authMode==='signup' && e.status===409)showExistingAccount(e.message);else gateMessage(e.message,true);}}finally{authBusy=false;btn.disabled=false;updateChallengeClock();}
   }
   function lock(){
     authGeneration++;sessionStorage.removeItem(sessionKey());memoryId='';memoryBearer='';clearChallenge();user=null;clearTimeout(syncTimer);syncTimer=null;clearTimeout(changeTimer);reads.clear();refreshes.clear();rendered=new WeakMap();revision=null;
