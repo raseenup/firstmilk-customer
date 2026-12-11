@@ -74,3 +74,18 @@ body[data-portal=customer] .customer-bottom-nav button[aria-current=page]{color:
 .fmv-passkey-button[data-stage=verified] svg{animation:fmv-fluid .4s ease-out;filter:drop-shadow(0 0 9px var(--motion-accent))}
 @keyframes fmv-face-scan{from{transform:scale(.9);opacity:.6}to{transform:scale(1.05);opacity:1}}
 @media(prefers-reduced-motion:reduce){.fmv-passkey-button svg{animation:none!important}}
+
+.fmv-security-card{margin:12px 0;padding:18px;border-radius:18px;border:1px solid #617b87}
+.fmv-face-label{display:flex;align-items:center;gap:12px;font-weight:700}
+.fmv-face-label svg{width:40px;height:40px;color:var(--motion-ink)}
+[data-theme=dark] .fmv-face-label svg{color:var(--motion-accent)}
+.fmv-face-toggle[data-stage=scanning] svg{animation:fmv-face-scan .9s ease-in-out infinite alternate}
+.fmv-face-toggle[data-stage=verified] svg{animation:fmv-fluid .4s ease-out}
+#fmv-change-password{display:grid;gap:12px;margin-top:15px}
+#fmv-change-password label{display:grid;gap:6px;font-size:14px;font-weight:650}
+#fmv-change-password input{background:var(--motion-pearl);color:var(--motion-deep);border:1px solid #617b87;border-radius:12px;min-height:46px;padding:11px;font-size:16px;width:100%}
+[data-theme=dark] #fmv-change-password input{background:var(--motion-deep);color:var(--motion-pearl)}
+.fmv-security-save{background:var(--motion-accent);color:var(--motion-deep);font-weight:750;border:1px solid #92bd24;border-radius:12px;min-height:46px;padding:12px}
+.fmv-security-error{font-size:13px;color:#a21d17}
+[data-theme=dark] .fmv-security-error{color:#ffd3c7}
+@media(prefers-reduced-motion:reduce){.fmv-face-toggle svg{animation:none!important}}
