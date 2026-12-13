@@ -5,6 +5,7 @@
   let preferences={dark_mode:false,notification_sound:false},lastUnread=null,chatOrder='',chatKey='',audio=null,snapshot=null,chatSeen=0;
   let chatGeneration=0,chatMessages=new Map(),chatMedia=new Map(),chatFetch=null,chatAgain=false,chatClosed=false,chatSending=false;
   let chosenFile=null,chosenKind='',attachmentId='',uploadKey='',sendSignature='',recorder=null,recordStream=null,recordTimer=null,recordStarting=false;
+  let preferenceSave=null;
   function applyPreferences(){
     document.documentElement.dataset.theme=preferences.dark_mode?'dark':'light';
     try{localStorage.setItem('fmv_theme_'+FMV.portal,preferences.dark_mode?'dark':'light');}catch(error){}
@@ -26,7 +27,7 @@
     oscillator.frequency.value=660;gain.gain.setValueAtTime(.06,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.2);oscillator.start();oscillator.stop(audio.currentTime+.2);
   }
   function onSnapshot(data){
-    snapshot=data;preferences={...preferences,...data.preferences};applyPreferences();
+    snapshot=data;if(!preferenceSave)preferences={...preferences,...data.preferences};applyPreferences();
     const unread=Object.values(data.chat_unread || {}).reduce((a,b)=>a+Number(b || 0),0)+(data.notifications || data.enterprise?.[8]?.notifications || []).filter(n=>!n.read).length;
     if(lastUnread!==null && unread>lastUnread)chime();lastUnread=unread;
     if(chatOrder && $('fmv-order-chat')?.open)FMV.guard(refreshChat);
@@ -175,12 +176,38 @@
         if(action==='close'){$(button.dataset.dialog)?.close();return;}
         if(action==='chat'){await openChat(button.dataset.orderId);return;}
         if(action==='theme' || action==='sound'){
-          button.disabled=true;try{const next={...preferences};next[action==='theme'?'dark_mode':'notification_sound']=!next[action==='theme'?'dark_mode':'notification_sound'];await FMV.request('/users/me/preferences',{method:'PATCH',body:next});preferences=next;applyPreferences();if(action==='sound' && next.notification_sound){const Audio=window.AudioContext || window.webkitAudioContext;if(!audio && Audio)audio=new Audio();if(audio)await audio.resume();chime();}}finally{button.disabled=false;}
+          if(preferenceSave||!FMV.user)return;
+          const previous=preferences,session=FMV.sessionId;
+          const key=action==='theme'?'dark_mode':'notification_sound';
+          const next={...previous,[key]:!previous[key]};
+          const controls=document.querySelectorAll('.fmv-settings-controls button');
+          for(const control of controls)control.disabled=true;
+          // Request audio within the tap gesture so iOS can play the preview.
+          if(action==='sound'&&next.notification_sound){
+            const Audio=window.AudioContext||window.webkitAudioContext;
+            try{if(!audio&&Audio)audio=new Audio();audio?.resume().catch(()=>{});}catch{}
+          }
+          preferenceSave=next;
+          preferences=next;applyPreferences();
+          try{
+            await FMV.request('/users/me/preferences',{method:'PATCH',body:next});
+            if(session===FMV.sessionId&&action==='sound'&&next.notification_sound)chime();
+          }catch(error){
+            if(session===FMV.sessionId){preferences=previous;applyPreferences();throw error;}
+          }finally{
+            if(preferenceSave===next){
+              preferenceSave=null;
+              for(const control of controls)control.disabled=false;
+            }
+          }
         }
       });
     });
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden && recorder?.state==='recording')releaseRecording();});
-  document.addEventListener('fmv:locked',()=>{clearChat();snapshot=null;lastUnread=null;for(const node of document.querySelectorAll('.fmv-work-dialog'))node.remove();});
+  document.addEventListener('fmv:locked',()=>{
+    preferenceSave=null;preferences={dark_mode:document.documentElement.dataset.theme==='dark',notification_sound:false};
+    for(const control of document.querySelectorAll('.fmv-settings-controls button'))control.disabled=false;
+    clearChat();snapshot=null;lastUnread=null;for(const node of document.querySelectorAll('.fmv-work-dialog'))node.remove();});
   window.FMVWorkspace={form,dialog,routeMarkup,settingsMarkup,applyPreferences,onSnapshot,openChat,get snapshot(){return snapshot;}};
 })();

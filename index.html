@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#123e3b">
     <link rel="stylesheet" href="portal.css">
     <script defer src="config.js"></script>
-    <script defer src="portal-core.js?v=20261211-security-v2"></script>
+    <script defer src="portal-core.js?v=20261213-portal-3"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>First Milk Venture - Fresh Daily Dairy Delivery Platform</title>
@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="brand.css?v=20261121-catalog-v4">
     <link rel="stylesheet" href="product-information.css?v=20261121-quantity-fast">
     <link rel="stylesheet" href="studio-theme.css?v=20261210">
-    <link rel="stylesheet" href="motion-ui.css?v=20261211-security-v2">
+    <link rel="stylesheet" href="motion-ui.css?v=20261213-portal-3">
 </head>
 <body data-portal="customer" class="bg-gray-50 font-sans min-h-screen pb-24">
     <!-- Top Header Bar -->
@@ -140,7 +140,7 @@
                         <div class="text-xs text-gray-600 space-y-2">
                             <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border">
                                 <span>Sign-in verification</span>
-                                <button onclick="togglePortal2FA()" id="btn-toggle-2fa" class="bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Enabled</button>
+                                <button type="button" data-fmv-action="security" id="fmv-manage-security" class="bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Manage security</button>
                             </div>
                             <div class="flex justify-between items-center bg-white p-2.5 rounded-xl border">
                                 <span>Session length</span>
@@ -392,7 +392,7 @@
     </main>
 
     <!-- Bottom Mobile Tab Bar (Home, Offers, Search, Cart, Profile) -->
-    <nav aria-label="Customer workspace navigation" class="customer-bottom-nav fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 py-2.5 shadow-lg">
+    <nav id="fmv-customer-tabs" aria-label="Customer workspace navigation" class="customer-bottom-nav fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 py-2.5 shadow-lg">
         <div class="max-w-md mx-auto flex justify-around items-center text-center">
             <button onclick="switchTab('home')" id="nav-home" data-customer-tab="home" aria-current="page" class="flex flex-col items-center text-emerald-600 font-bold text-[11px]">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1V10Z"/></svg>
@@ -587,12 +587,12 @@
 
     <script defer src="app.js?v=20261211-rating-motion"></script>
     <script defer src="product-information.js?v=20261121-quantity-fast"></script>
-    <script defer src="experience.js?v=20261211-security-v2"></script>
-    <script defer src="workspace.js?v=20261211-motion"></script>
+    <script defer src="experience.js?v=20261213-portal-3"></script>
+    <script defer src="workspace.js?v=20261213-portal-3"></script>
     <script defer src="orders.js"></script>
     <script defer src="customer-features.js"></script>
     <script defer src="studio-catalog.js?v=20261210"></script>
-    <script defer src="motion-ui.js?v=20261211"></script>
-    <script defer src="passkey-ui.js?v=20261211-security-v2"></script>
+    <script defer src="motion-ui.js?v=20261213-portal-3"></script>
+    <script defer src="passkey-ui.js?v=20261213-portal-3"></script>
 </body>
 </html>

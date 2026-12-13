@@ -73,6 +73,8 @@
     if(!input || !checkbox)return;
     const saved=rememberedIdentifier();
     checkbox.checked=!!saved;
+    const help=document.querySelector('.fmv-remember-identifier-help');
+    if(help)help.hidden=!saved||authMode!=='signin'||!!challenge;
     if(authMode==='signin' && !challenge && saved)input.value=saved;
   }
   function persistRememberedIdentifier(){
@@ -158,9 +160,10 @@
     const hideIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18M10.6 5.6A11 11 0 0 1 12 5.5c6.5 0 10 6.5 10 6.5a16 16 0 0 1-3.1 3.8M6.7 6.7C3.6 8.6 2 12 2 12s3.5 6.5 10 6.5c1.7 0 3.1-.4 4.3-1.1"/><path d="M10 10a2.8 2.8 0 0 0 4 4"/></svg>';
     const sync=()=>{
       const visible=input.type==='text';
+      const description=({current_password:'current password',new_password:'new password',confirm_password:'password confirmation'})[input.name]||'password';
       toggle.innerHTML=visible?hideIcon:showIcon;
       toggle.setAttribute('aria-pressed',String(visible));
-      toggle.setAttribute('aria-label',visible?'Hide '+(input.name==='new_password'?'new password':'password'):'Show '+(input.name==='new_password'?'new password':'password'));
+      toggle.setAttribute('aria-label',visible?'Hide '+description:'Show '+description);
       toggle.title=visible?'Hide password':'Show password';
     };
     toggle.addEventListener('click',event=>{
@@ -291,13 +294,19 @@
   function renderAuth(){
     const signup=authMode==='signup';
     hideExistingAccount();
-    document.getElementById('fmv-auth-subtitle').textContent=challenge?'One more step to keep your account secure.':signup?'Create your account and start your fresh routine.':'Welcome back. Sign in securely to continue.';
+    const gate=document.getElementById('fmv-auth-gate');
+    gate.dataset.step=challenge?'otp':authMode;
+    if(portal()==='customer'){
+      gate.querySelector('h1').textContent=challenge?'Verify your email':signup?'Create an account':'Welcome back';
+      document.getElementById('fmv-auth-subtitle').textContent=challenge?'Enter the six-digit code we emailed you. It expires in five minutes.':'';
+      gate.querySelector('.fmv-auth-tabs').hidden=!!challenge;
+    }
     document.getElementById('fmv-auth-identifier-label').textContent=signup?'Email address':'Email or mobile';
     document.getElementById('fmv-password-reset').hidden=signup || !!challenge;
     document.getElementById('fmv-signup-fields').hidden=!signup;
     document.getElementById('fmv-auth-otp-fields').hidden=!challenge;
     document.getElementById('fmv-auth-credentials').hidden=!!challenge;
-    document.getElementById('fmv-auth-submit').textContent=challenge?'Verify code':signup?'Create account & send code':'Sign in & send code';
+    document.getElementById('fmv-auth-submit').textContent=challenge?'Verify code':signup?'Create account & send code':'Continue with email code';
     document.getElementById('fmv-tab-signin').setAttribute('aria-selected',String(!signup));
     document.getElementById('fmv-tab-signup').setAttribute('aria-selected',String(signup));
     document.getElementById('fmv-auth-name').required=signup && !challenge;
@@ -309,27 +318,31 @@
     document.getElementById('fmv-admin-invite').hidden=portal()!=='admin';
     document.getElementById('fmv-auth-invitation').required=portal()==='admin' && signup && !challenge;
     document.getElementById('fmv-admin-invitation-help').hidden=portal()!=='admin' || !!challenge;
-    const input=document.getElementById('fmv-auth-identifier');input.type=signup?'email':'text';input.placeholder=signup?'you@example.com':'Email or Indian mobile number';
+    const input=document.getElementById('fmv-auth-identifier');input.type=signup?'email':'text';input.placeholder=signup?'you@example.com':'Email or Indian mobile';
     const rememberRow=document.getElementById('fmv-remember-identifier-row');
-    if(rememberRow)rememberRow.hidden=portal()!=='customer' || signup || !!challenge;
+    if(rememberRow){
+      rememberRow.hidden=portal()!=='customer' || signup || !!challenge;
+      rememberRow.nextElementSibling.hidden=rememberRow.hidden||!document.getElementById('fmv-remember-identifier').checked;
+    }
     const passwordInput=document.getElementById('fmv-auth-password');
+    passwordInput.placeholder=signup?'At least 10 characters':'Enter your password';
     passwordInput.autocomplete=signup?'new-password':'current-password';
     passwordInput.setCustomValidity('');
     if(signup && !challenge) passwordInput.setAttribute('minlength','10');
     else passwordInput.removeAttribute('minlength');
     const passwordHelp=document.getElementById('fmv-password-help');
-    passwordHelp.hidden=!!challenge;
-    passwordHelp.textContent=signup?PASSWORD_RULE_HINT:('New passwords: '+PASSWORD_RULE_HINT+' Existing passwords still work for sign-in.');
-    gateMessage(challenge?'Enter the six-digit code from your email. It expires after five minutes.':signup && portal()==='driver'?'Driver accounts need email verification and administrator approval.':signup && portal()==='admin'?'Use the invitation issued for your email address.':'');
+    passwordHelp.hidden=!!challenge || !signup;
+    passwordHelp.textContent='Use 10–128 characters with uppercase and lowercase letters, a number and a symbol.';
+    gateMessage(challenge?'':signup && portal()==='driver'?'Driver accounts need email verification and administrator approval.':signup && portal()==='admin'?'Use the invitation issued for your email address.':'');
     updateChallengeClock();
   }
   async function passkeySignIn(ceremony){
     if(portal()!=='customer'||location.origin!=='https://customer.firstmilkventure.com'||authMode!=='signin'||challenge||authBusy||user)return false;
-    const generation=authGeneration;authBusy=true;updateChallengeClock();
+    const generation=authGeneration;authBusy=true;gateMessage('');updateChallengeClock();
     try{
       const result=await ceremony();
       if(generation!==authGeneration||user)return false;
-      if(result.otp_required===false && acceptSession(result)){user=result.user;clearChallenge();unlock();document.dispatchEvent(new CustomEvent('fmv:otp-motion',{detail:'verified'}));return true;}
+      if(result.otp_required===false && acceptSession(result)){user=result.user;clearChallenge();unlock();document.dispatchEvent(new CustomEvent('fmv:otp-motion',{detail:'unlocked'}));return true;}
       if(result.otp_required===true && result.challenge_id){useChallenge(result);document.getElementById('fmv-auth-otp').focus();return true;}
       throw new Error('Device sign-in could not be confirmed. Use password and email OTP.');
     }catch(e){if(generation===authGeneration)gateMessage(e.name==='NotAllowedError'?'Device verification cancelled. Use password or try again.':e.message,true);return false;}
@@ -337,7 +350,7 @@
   }
   async function submitAuth(event){
     event.preventDefault();if(authBusy)return;authBusy=true;
-    const generation=authGeneration,btn=document.getElementById('fmv-auth-submit');btn.disabled=true;
+    const generation=authGeneration,btn=document.getElementById('fmv-auth-submit');btn.disabled=true;gateMessage('');
     try{
       if(challenge){
         if(challengeNow()>=pending.expires_at)throw new Error('Verification code expired. Choose Start again.');
@@ -360,11 +373,13 @@
         if(generation!==authGeneration)return;
         // Remember only the user-entered identifier if they explicitly opted in.
         if(!signup)persistRememberedIdentifier();
-        document.getElementById('fmv-auth-password').value='';useChallenge(result);document.getElementById('fmv-auth-otp').focus();
+        document.getElementById('fmv-auth-password').value='';document.getElementById('fmv-auth-password').dispatchEvent(new Event('fmv:hide-password'));useChallenge(result);document.getElementById('fmv-auth-otp').focus();
       }
     }catch(e){if(generation===authGeneration){document.dispatchEvent(new CustomEvent('fmv:otp-motion',{detail:'idle'}));if(!challenge && authMode==='signup' && e.status===409)showExistingAccount(e.message);else gateMessage(e.message,true);}}finally{authBusy=false;btn.disabled=false;updateChallengeClock();}
   }
   function lock(){
+    const noticeBar=document.getElementById('fmv-notice');
+    if(noticeBar){clearTimeout(noticeBar.dismissTimer);noticeBar.remove();}
     authGeneration++;sessionStorage.removeItem(sessionKey());memoryId='';memoryBearer='';clearChallenge();user=null;clearTimeout(syncTimer);syncTimer=null;clearTimeout(changeTimer);reads.clear();refreshes.clear();rendered=new WeakMap();revision=null;
     document.documentElement.classList.add('fmv-locked');
     document.getElementById('fmv-auth-gate')?.removeAttribute('hidden');
@@ -409,7 +424,7 @@
     try{
       const result=await request('/auth/request-otp',{method:'POST',body:{challenge_id:challenge}});
       if(generation!==authGeneration)return;
-      document.getElementById('fmv-auth-otp').value='';useChallenge(result);gateMessage(result.message || 'A new verification code has been sent.');
+      document.getElementById('fmv-auth-otp').value='';document.getElementById('fmv-auth-otp').dispatchEvent(new Event('input'));useChallenge(result);gateMessage(result.message || 'A new verification code has been sent.');
     }catch(e){
       if(generation!==authGeneration)return;
       if(e.status===429 && pending){
@@ -448,6 +463,7 @@
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;const disposition=response.headers.get('Content-Disposition') || '';const encodedName=disposition.match(/filename\*=UTF-8''([^;]+)/i);a.download=encodedName?decodeURIComponent(encodedName[1]):name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   async function pay(orderId){
+    const purchaseSession=sessionId();
     const details=await request('/payments/create',{method:'POST',body:{order_id:orderId}});
     if(!window.Razorpay){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=resolve;s.onerror=()=>reject(new Error('Payment checkout could not be loaded.'));document.head.append(s);});}
     await new Promise((resolve,reject)=>{
@@ -457,6 +473,8 @@
         modal:{ondismiss:()=>reject(new Error('Payment was not completed. You can resume it from Orders.'))}});
       checkout.on('payment.failed',()=>reject(new Error('Payment failed. Check Orders before retrying.')));checkout.open();
     });
+    // Also cover a pending payment completed later from My Orders.
+    if(sessionId()===purchaseSession)document.dispatchEvent(new CustomEvent('fmv:payment-verified',{detail:{id:orderId}}));
   }
   function readFile(inputId){return new Promise((resolve,reject)=>{const file=document.getElementById(inputId)?.files?.[0];if(!file){reject(new Error('Choose a file.'));return;}if(file.size>1500000){reject(new Error('Choose a file smaller than 1.5 MB.'));return;}const reader=new FileReader();reader.onerror=()=>reject(new Error('The file could not be read.'));reader.onload=()=>resolve({filename:file.name,mime_type:file.type || 'text/plain',data_base64:String(reader.result).split(',')[1]});reader.readAsDataURL(file);});}
   async function media(path){
@@ -492,18 +510,19 @@
       event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;form.querySelector('[role=alert]').textContent='';
       try{
         if(!resetChallenge){const result=await request('/auth/password-reset/request',{method:'POST',body:{email:form.elements.email.value.trim(),portal:portal()}});resetChallenge=result.challenge_id;
-          form.querySelector('[data-reset-fields]').innerHTML='<p>Enter the code from your email. It expires in five minutes.</p><label>Six-digit email code<input name="otp" required></label><button type="button" class="fmv-btn secondary" data-reset-paste>Paste code</button><label>New password<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><small class="fmv-reset-password-hint">10–128 characters, including uppercase, lowercase, digit and special character.</small>';
-          attachPasswordVisibility(form.elements.new_password);codeInput(form.elements.otp);form.querySelector('[data-reset-paste]').addEventListener('click',()=>pasteCode(form.elements.otp));button.textContent='Verify & change password';form.elements.otp.focus();
+          form.querySelector('[data-reset-fields]').innerHTML='<p>Enter the code from your email. It expires in five minutes.</p><label class="fmv-reset-code"><span class="sr-only">Six-digit email code</span><input name="otp" required></label><button type="button" class="fmv-btn secondary" data-reset-paste>Paste code</button><label>New password<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><small class="fmv-reset-password-hint">10–128 characters, including uppercase, lowercase, digit and special character.</small>';
+          attachPasswordVisibility(form.elements.new_password);codeInput(form.elements.otp);window.FMVMotion?.initOTP(form.elements.otp,form.querySelector('.fmv-reset-code'));form.querySelector('[data-reset-paste]').addEventListener('click',()=>pasteCode(form.elements.otp));button.textContent='Verify & change password';form.elements.otp.focus();
         }else{const password=form.elements.new_password.value,message=signupPasswordMessage(password);if(message)throw new Error(message);
-          if(!resetToken){const verified=await request('/auth/verify-otp',{method:'POST',body:{challenge_id:resetChallenge,otp:form.elements.otp.value}});resetToken=verified.reset_token;}
+          if(!resetToken){form.querySelector('.fmv-reset-code').dataset.motion='verifying';const verified=await request('/auth/verify-otp',{method:'POST',body:{challenge_id:resetChallenge,otp:form.elements.otp.value}});resetToken=verified.reset_token;}
           await request('/auth/password-reset/confirm',{method:'POST',body:{reset_token:resetToken,new_password:password}});dialog.close();dialog.remove();gateMessage('Password changed. Sign in with your new password.');
         }
-      }catch(error){form.querySelector('[role=alert]').textContent=error.message;}finally{button.disabled=false;}
+      }catch(error){form.querySelector('[role=alert]').textContent=error.message;}
+      finally{const code=form.querySelector('.fmv-reset-code');if(code)delete code.dataset.motion;button.disabled=false;}
     });
     dialog.addEventListener('close',()=>{resetChallenge='';resetToken='';dialog.remove();},{once:true});
   }
   function empty(message='No records yet.'){return '<p class="fmv-empty">'+escape(message)+'</p>';}
-  window.FMV={apiBase,request,snapshot,refresh,escape,val,money,setHTML,notice,guard,download,pay,empty,logout,lock,readFile,media,otpDigits,passkeySignIn,
+  window.FMV={apiBase,request,snapshot,refresh,escape,val,money,setHTML,notice,guard,download,pay,empty,logout,lock,readFile,media,otpDigits,passkeySignIn,attachPasswordVisibility,signupPasswordMessage,
     showAuth:mode=>{lock();setMode(mode || 'signin');},get user(){return user;},get sessionId(){return sessionId();},get token(){return sessionId();},get portal(){return portal();}};
   // Preserve the original event attributes in source, but execute only named, trusted
   // application actions through listeners. No eval, Function constructor or inline
@@ -556,7 +575,13 @@
   document.addEventListener('DOMContentLoaded',async()=>{
     adoptActions(document.body);
     const gate=document.createElement('section');gate.id='fmv-auth-gate';gate.setAttribute('aria-label','Portal authentication');
-    gate.innerHTML=`<div class="fmv-auth-card"><div class="fmv-brand"><img class="fmv-auth-brand-img" src="assets/brand/fmv-logo.webp" width="190" height="190" decoding="async" alt="First Milk Venture official logo"></div><p class="fmv-eyebrow">Kerala, India</p><h1>${escape(portal()[0].toUpperCase()+portal().slice(1))} portal</h1><div id="fmv-session-check" hidden><p id="fmv-session-status" role="status">Checking your saved session…</p><button id="fmv-session-retry" type="button" class="fmv-primary" hidden>Retry session check</button><button id="fmv-session-discard" type="button" class="fmv-text-button" hidden>Sign out on this device</button></div><div id="fmv-auth-fields"><p id="fmv-auth-subtitle" class="fmv-subtitle">Welcome back. Sign in securely to continue.</p><div class="fmv-auth-tabs" role="tablist"><button id="fmv-tab-signin" type="button" role="tab">Sign in</button><button id="fmv-tab-signup" type="button" role="tab">Sign up</button></div><aside id="fmv-admin-invitation-help" class="fmv-invitation-help" hidden><strong>Joining as an administrator?</strong><p>Choose Sign up and enter the private invitation code issued for your email address.</p><button type="button" id="fmv-accept-invitation" class="fmv-text-button">Accept administrator invitation →</button><small>Need the first administrator account? The backend owner creates your invitation with manage.py.</small></aside><section id="fmv-driver-submitted" class="fmv-success-banner" role="status" tabindex="-1" hidden><strong>Application submitted successfully</strong><p id="fmv-driver-submitted-message">You will receive an email notification once your driver profile has been approved.</p></section><form id="fmv-auth-form"><div id="fmv-auth-credentials"><div id="fmv-signup-fields"><label>Full name<input id="fmv-auth-name" maxlength="150" autocomplete="name"></label><label>Indian mobile number<input id="fmv-auth-phone" type="tel" placeholder="+91 9XXXXXXXXX" autocomplete="tel"></label><label>Delivery address / assigned area<textarea id="fmv-auth-address" maxlength="1000" autocomplete="street-address" placeholder="Street, town, Kerala, PIN code"></textarea></label><label id="fmv-admin-invite">Administrator invitation code<input id="fmv-auth-invitation" type="password" maxlength="200" autocomplete="off" placeholder="Paste your private invitation code"><small>Use the exact email address named in the invitation. Codes expire after 24 hours.</small></label></div><label><span id="fmv-auth-identifier-label">Email or mobile</span><input id="fmv-auth-identifier" autocomplete="username" maxlength="254"></label><label>Password<input id="fmv-auth-password" type="password" maxlength="128" autocomplete="current-password" aria-describedby="fmv-password-help" placeholder="Enter password (10+ characters for new accounts)"><small id="fmv-password-help">10–128 characters with uppercase, lowercase, digit and special character.</small></label></div><div id="fmv-auth-otp-fields" hidden><label>Six-digit email code<input id="fmv-auth-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label><button id="fmv-resend" type="button" class="fmv-text-button">Resend code</button><button id="fmv-restart" type="button" class="fmv-text-button">Start again</button></div><div id="fmv-existing-account" class="fmv-existing-account" role="alert" hidden><span class="fmv-existing-account-badge">Already registered</span><h2>Welcome back to First Milk</h2><p id="fmv-existing-account-message"></p><button id="fmv-existing-signin" type="button" class="fmv-primary">Sign in instead</button><small>You can reset your password from the sign-in screen.</small></div><p id="fmv-auth-message" role="status"></p><button class="fmv-primary" id="fmv-auth-submit" type="submit">Sign in & send code</button><button id="fmv-password-reset" type="button" class="fmv-text-button">Forgot password?</button></form><p class="fmv-footer-note">${portal()==='customer'?'Password sign-in requires an email code. Registered device passkeys may sign in directly.':'Every sign-in requires an email verification code.'}</p></div></div>`;
+    gate.innerHTML=`<div class="fmv-auth-shell">
+      <div class="fmv-auth-studio">
+        <div class="fmv-brand"><img class="fmv-auth-brand-img" src="assets/brand/fmv-logo.webp" width="60" height="60" decoding="async" alt="First Milk Venture official logo">
+          <div>First Milk<span>.</span><small>Venture · Customer portal</small></div>
+        </div>
+      </div>
+      <div class="fmv-auth-card"><h1>${escape(portal()[0].toUpperCase()+portal().slice(1))} portal</h1><div id="fmv-session-check" hidden><p id="fmv-session-status" role="status">Checking your saved session…</p><button id="fmv-session-retry" type="button" class="fmv-primary" hidden>Retry session check</button><button id="fmv-session-discard" type="button" class="fmv-text-button" hidden>Sign out on this device</button></div><div id="fmv-auth-fields"><p id="fmv-auth-subtitle" class="fmv-subtitle">Welcome back. Sign in securely to continue.</p><div class="fmv-auth-tabs" role="tablist"><button id="fmv-tab-signin" type="button" role="tab">Sign in</button><button id="fmv-tab-signup" type="button" role="tab">Sign up</button></div><aside id="fmv-admin-invitation-help" class="fmv-invitation-help" hidden><strong>Joining as an administrator?</strong><p>Choose Sign up and enter the private invitation code issued for your email address.</p><button type="button" id="fmv-accept-invitation" class="fmv-text-button">Accept administrator invitation →</button><small>Need the first administrator account? The backend owner creates your invitation with manage.py.</small></aside><section id="fmv-driver-submitted" class="fmv-success-banner" role="status" tabindex="-1" hidden><strong>Application submitted successfully</strong><p id="fmv-driver-submitted-message">You will receive an email notification once your driver profile has been approved.</p></section><form id="fmv-auth-form"><div id="fmv-auth-credentials"><div id="fmv-signup-fields"><label>Full name<input id="fmv-auth-name" maxlength="150" autocomplete="name"></label><label>Indian mobile number<input id="fmv-auth-phone" type="tel" placeholder="+91 9XXXXXXXXX" autocomplete="tel"></label><label>Delivery address<textarea id="fmv-auth-address" maxlength="1000" autocomplete="street-address" placeholder="Street, town and PIN code"></textarea></label><label id="fmv-admin-invite">Administrator invitation code<input id="fmv-auth-invitation" type="password" maxlength="200" autocomplete="off" placeholder="Paste your private invitation code"><small>Use the exact email address named in the invitation. Codes expire after 24 hours.</small></label></div><label><span id="fmv-auth-identifier-label">Email or mobile</span><input id="fmv-auth-identifier" autocomplete="username" maxlength="254"></label><label>Password<input id="fmv-auth-password" type="password" maxlength="128" autocomplete="current-password" aria-describedby="fmv-password-help" placeholder="Enter your password"><small id="fmv-password-help">10–128 characters with uppercase, lowercase, digit and special character.</small></label></div><div id="fmv-auth-otp-fields" hidden><label><span class="sr-only">Six-digit email code</span><input id="fmv-auth-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label><button id="fmv-resend" type="button" class="fmv-text-button">Resend code</button><button id="fmv-restart" type="button" class="fmv-text-button">Start again</button></div><div id="fmv-existing-account" class="fmv-existing-account" role="alert" hidden><span class="fmv-existing-account-badge">Already registered</span><h2>Welcome back to First Milk</h2><p id="fmv-existing-account-message"></p><button id="fmv-existing-signin" type="button" class="fmv-primary">Sign in instead</button><small>You can reset your password from the sign-in screen.</small></div><p id="fmv-auth-message" role="status"></p><button class="fmv-primary" id="fmv-auth-submit" type="submit">Sign in & send code</button><button id="fmv-password-reset" type="button" class="fmv-text-button">Forgot password?</button></form></div></div></div>`;
     // Choose the loading state before insertion: no sign-in flash while validating.
     gate.querySelector('#fmv-auth-fields').hidden=!!sessionId();
     gate.querySelector('#fmv-session-check').hidden=!sessionId();
@@ -568,13 +593,14 @@
       row.className='fmv-remember-identifier';
       const box=document.createElement('input');box.type='checkbox';box.id='fmv-remember-identifier';
       const label=document.createElement('span');
-      label.textContent='Remember my email or mobile on this device (not my password)';
+      label.textContent='Remember my email or mobile';
       row.append(box,label);
       identifier.closest('label').after(row);
       const help=document.createElement('small');help.className='fmv-remember-identifier-help';
-      help.textContent='Avoid enabling this on shared devices. Signing out still revokes your session and requires password and email OTP next time.';
-      row.after(help);
+      help.textContent='Use this only on a private device. We save just the email or mobile number.';
+      row.after(help);help.hidden=!box.checked;
       row.addEventListener('change',()=>{
+        help.hidden=!box.checked;
         if(!box.checked)try{localStorage.removeItem(REMEMBER_IDENTIFIER_KEY);}catch(error){}
       });
       fillRememberedIdentifier();
