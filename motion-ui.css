@@ -602,7 +602,7 @@ body:has(dialog.fmv-rating-dialog[open]){overflow:hidden}
 
 /* Small labels, empty states and secondary actions on light surfaces. */
 :root:not([data-theme=dark]) body[data-portal=customer] :is(
- .customer-brand-copy p span,.customer-section-heading .customer-eyebrow,.fmv-default-tag,.fmv-profile-version,
+ .customer-section-heading .customer-eyebrow,.fmv-default-tag,.fmv-profile-version,
  .fmv-empty,#search-modal .text-gray-400,#search-results-container p
 ){color:var(--subtle)!important}
 :root:not([data-theme=dark]) body[data-portal=customer] #search-input::placeholder{color:var(--subtle);opacity:1}
@@ -610,3 +610,86 @@ body:has(dialog.fmv-rating-dialog[open]){overflow:hidden}
  #enterprise-portal-suite button.bg-emerald-600,#fmv-manage-security,.fmv-order-sections button[aria-selected=true] span,
  .fmv-subscription-sections button[aria-selected=true] span
 ){color:var(--pearl)!important;background:var(--ink)!important}
+
+/* Shared surfaces for shopping, account management and order history.
+   Keep distinct warning and destructive controls, and the branded hero. */
+:root body[data-portal=customer]{
+ --fmv-canvas:var(--surface);--fmv-surface:var(--field);--fmv-line:var(--rule);--fmv-input-bg:var(--field);
+ --fmv-ink:var(--type);--fmv-muted:var(--subtle);--customer-ink:var(--type);--customer-muted:var(--subtle);
+ --customer-line:var(--rule);--action-fill:var(--ink);--action-text:var(--pearl)
+}
+:root[data-theme=dark] body[data-portal=customer]{
+ --action-fill:var(--lime);--action-text:var(--night);
+ background-color:var(--night)!important
+}
+:root body[data-portal=customer] :is(#fmv-profile-area,#search-modal>div,#profile-modal>div,.fmv-work-dialog){
+ background:var(--surface)!important;color:var(--type)!important;border-color:var(--rule)!important
+}
+:root body[data-portal=customer] :is(.customer-header-inner,.customer-section-heading,.customer-brand-copy,.customer-header-inner h1,.customer-section-heading h2){
+ color:var(--type)!important
+}
+:root body[data-portal=customer] :is(#fmv-profile-area,#fmv-offers-area,#product-grid,.customer-header) :is(
+ .fmv-profile-identity,.fmv-profile-row,.fmv-profile-logout,.fmv-wallet-area,.fmv-address-card,
+ .customer-order-card,.customer-subscription-card,.customer-orders-column,.customer-subscription-column,
+ .fmv-order-claim-detail,.fmv-returns-card,.fmv-panel,.fmv-campaign,.fmv-catalog-card-v4
+){
+ background:var(--field)!important;color:var(--type)!important;border-color:var(--rule)!important
+}
+:root body[data-portal=customer] #fmv-profile-area :is(
+ .fmv-profile-row:hover,.fmv-address-form,.fmv-returns-panel,.fmv-payment-panel,.customer-empty,.fmv-empty
+){
+ background:var(--surface)!important;color:var(--type)!important;border-color:var(--rule)!important
+}
+:root body[data-portal=customer] :is(#fmv-profile-area,#product-grid,#search-modal,#profile-modal,.fmv-work-dialog) :is(
+ .fmv-small,.customer-eyebrow,.fmv-profile-version,.fmv-returns-card small,.customer-empty p
+){color:var(--subtle)!important;opacity:1}
+:root body[data-portal=customer] :is(#fmv-profile-area,#product-grid,#search-modal,#profile-modal,.fmv-work-dialog) :is(
+ input:not([type=checkbox]):not([type=radio]),select,textarea,.customer-quantity
+){
+ background-color:var(--field)!important;color:var(--type)!important;border-color:var(--rule)!important;
+ accent-color:var(--action-fill)
+}
+:root body[data-portal=customer] :is(#fmv-profile-area,#product-grid,#search-modal,#profile-modal,.fmv-work-dialog) :is(input,textarea)::placeholder{
+ color:var(--subtle)!important;opacity:1
+}
+:root body[data-portal=customer] #product-grid :is(.customer-quantity button,.customer-quantity span,.customer-unit,.fmv-buy-price strong){
+ color:var(--type)!important
+}
+:root body[data-portal=customer] :is(#fmv-profile-area,#product-grid,.fmv-work-dialog) :is(
+ .fmv-btn.secondary,.fmv-order-sections button,.fmv-default-tag,.customer-unit,.customer-empty>span,.fmv-work-stat
+){
+ background:var(--wash)!important;color:var(--type)!important;border-color:var(--rule)!important
+}
+:root body[data-portal=customer] :is(#fmv-profile-area,#enterprise-portal-suite,#search-modal,#profile-modal,.fmv-work-dialog) :is(
+ .fmv-btn:not(.secondary):not(.danger),.fmv-feature-button,.fmv-floating-form button,
+ button.bg-emerald-600,button.bg-green-600,.fmv-order-sections button[aria-selected=true]
+){
+ background:var(--action-fill)!important;color:var(--action-text)!important;border-color:var(--action-fill)!important
+}
+:root body[data-portal=customer] #fmv-profile-area .fmv-order-sections button span{
+ background:var(--field)!important;color:var(--type)!important;border:1px solid var(--rule)!important
+}
+:root body[data-portal=customer] #fmv-profile-area .fmv-order-sections button[aria-selected=true] span{
+ background:var(--night)!important;color:var(--lime)!important;border-color:var(--lime)!important
+}
+:root body[data-portal=customer] #fmv-profile-area :is(.fmv-btn,.fmv-feature-button):disabled{
+ background:var(--wash)!important;color:var(--subtle)!important;opacity:1;border-color:var(--rule)!important
+}
+
+/* The portal masthead matches the email header in both themes. */
+:root body[data-portal=customer] header#fmv-site-header.customer-header{
+ background:var(--ink)!important;color:var(--pearl)!important;
+ border-bottom:3px solid var(--lime)!important;box-shadow:none
+}
+:root body[data-portal=customer] #fmv-site-header .customer-brand-mark{background:var(--pearl)!important}
+:root body[data-portal=customer] #fmv-site-header .customer-brand-copy h1{color:var(--pearl)!important}
+:root body[data-portal=customer] #fmv-site-header .customer-brand-copy .customer-brand-dot{color:var(--lime)!important}
+:root body[data-portal=customer] #fmv-site-header .customer-brand-copy :is(p,p span){
+ color:#c2d0d6!important;font-size:clamp(9px,2.25vw,11px)!important;letter-spacing:.12em!important
+}
+:root body[data-portal=customer] #fmv-site-header #portal-lang-select{
+ background:var(--night)!important;color:var(--pearl)!important;border-color:#7895a4!important
+}
+:root body[data-portal=customer] #fmv-profile-area .customer-deliveries :is(h3,h4){
+ color:var(--type)!important
+}
