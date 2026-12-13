@@ -201,3 +201,87 @@ for(const native of [false,true])test('OTP sign-in keeps credentials out of stor
     for(let i=0;i<storage.length;i++)assert.notEqual(storage.getItem(storage.key(i)),issued);
   }
 });
+
+test('idle customer polling slows down and order tracking returns to one second',async t=>{
+  const {w,run,calls,json,setResponder}=await harness(t);
+  for(const delay of [1000,2000,4000,8000])await run(delay);
+  assert.equal(calls.filter(call=>call.url.endsWith('/sync')).length,4);
+  const orders=w.document.createElement('section');orders.dataset.profileArea='orders';
+  w.document.body.append(orders);
+  w.FMV.syncNow();await run(0);await run(1000);
+  orders.hidden=true;
+  let changed=0;
+  w.document.addEventListener('fmv:sync',()=>changed++);
+  setResponder(async()=>json({revision:2}));
+  await run(1000);
+  assert.equal(changed,1);
+  await run(1000);
+  assert.equal(changed,2,'Retry until the new snapshot arrives');
+});
+
+test('a late failure from a former account cannot lock the active session',async t=>{
+  const {w,setResponder,json}=await harness(t);
+  let release;
+  setResponder(()=>new Promise(resolve=>release=resolve));
+  const old=w.FMV.request('/orders');
+  w.sessionStorage.setItem('fmv_session_id_'+role,'SES-22222222222222222222');
+  release(json({detail:'Previous account error'},401));
+  await assert.rejects(old,error=>error.stale===true);
+  assert.equal(w.FMV.user.id,'qa-user');
+  assert.equal(w.FMV.sessionId,'SES-22222222222222222222');
+});
+
+test('checkout feedback is inline and is removed on session lock',async t=>{
+  const {w}=await harness(t),doc=w.document;
+  const drawer=doc.createElement('div');drawer.id='cart-drawer';drawer.className='hidden';
+  drawer.innerHTML='<div id="fmv-cart-status" role="status" hidden></div>';
+  doc.body.append(drawer);
+  w.FMV.notice('Added to cart.');
+  assert.equal(doc.querySelector('#fmv-notice').hidden,false);
+  w.FMV.dismissNotice();drawer.classList.remove('hidden');
+  w.FMV.notice('Available stock limit reached.',true);
+  const status=doc.querySelector('#fmv-cart-status');
+  assert.equal(status.hidden,false);
+  assert.match(status.textContent,/stock limit/);
+  assert.ok(doc.querySelector('#fmv-notice').hidden);
+  w.FMV.lock();
+  assert.equal(status.textContent,'');
+  assert.equal(doc.querySelector('#fmv-session-name').textContent,'');
+});
+
+test('an immediate post-write snapshot suppresses the delayed duplicate even on a slow connection',async t=>{
+  const {w,timers,json,user,setResponder}=await harness(t);
+  await w.FMV.request('/orders/checkout',{method:'POST',body:{}});
+  assert.ok([...timers.values()].some(item=>item.delay===80));
+  let release;
+  setResponder(()=>new Promise(resolve=>release=resolve));
+  const pending=w.FMV.snapshot();
+  assert.ok(![...timers.values()].some(item=>item.delay===80));
+  release(json({user,revision:2}));
+  assert.equal((await pending).revision,2);
+});
+
+test('customer snapshot supplies returns without separate sign-in reads, wallet loads on demand',async t=>{
+  const {w,calls,json,user,setResponder}=await harness(t);
+  const updates=[];
+  const dom=new JSDOM('<section class="customer-deliveries" data-profile-area="orders" hidden></section><section data-profile-area="wallet" hidden></section>',{runScripts:'outside-only'});
+  t.after(()=>dom.window.close());
+  const ui=dom.window;ui.FMV=w.FMV;ui.FMVOrders={updateReturns:rows=>updates.push(rows)};
+  ui.eval(fs.readFileSync(path.join(directory,'customer-features.js'),'utf8'));
+  await new Promise(resolve=>ui.document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  const before=calls.length;
+  const claims=[{id:'return-1',status:'approved',order_id:'order-1'}];
+  const detail={user,orders:[],enterprise:{5:{claims}}};
+  ui.document.dispatchEvent(new ui.Event('fmv:authenticated'));
+  ui.document.dispatchEvent(new ui.CustomEvent('fmv:snapshot',{detail}));
+  ui.document.dispatchEvent(new ui.Event('fmv:sync'));
+  await settle();
+  assert.equal(calls.length,before);
+  assert.equal(updates.at(-1),claims);
+  assert.match(ui.document.getElementById('fmv-returned-orders').textContent,/return-1/);
+  setResponder(async()=>json({settings:{enabled:false},transfers:[]}));
+  await ui.FMVReturns.refreshWallet();
+  assert.ok(calls.at(-1).url.endsWith('/customer/payment/upi'));
+  ui.document.dispatchEvent(new ui.Event('fmv:locked'));
+  assert.equal(ui.document.getElementById('fmv-returned-orders').textContent,'');
+});

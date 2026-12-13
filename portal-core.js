@@ -106,11 +106,22 @@
     el.innerHTML=html;
     rendered.set(el,{html,first:el.firstChild,last:el.lastChild,count:el.childNodes.length});
   }
+  function dismissNotice(){
+    for(const id of ['fmv-notice','fmv-cart-status']){
+      const el=document.getElementById(id);
+      if(el){clearTimeout(el.dismissTimer);el.hidden=true;el.textContent='';}
+    }
+  }
   function notice(message, error=false) {
-    let el=document.getElementById('fmv-notice');
+    // Keep cart feedback in the checkout flow, never over the delivery controls.
+    const cartStatus=document.querySelector('#cart-drawer:not(.hidden) #fmv-cart-status');
+    let el=cartStatus || document.getElementById('fmv-notice');
     if(!el){el=document.createElement('div');el.id='fmv-notice';el.setAttribute('role','status');document.body.append(el);}
-    el.textContent=message;el.className=error?'fmv-notice error':'fmv-notice';el.hidden=false;
-    clearTimeout(el.dismissTimer);el.dismissTimer=setTimeout(()=>el.hidden=true,8000);
+    el.className=(cartStatus?'':'fmv-notice')+(error?' error':'');
+    el.hidden=false;el.textContent=message;
+    if(cartStatus && error)el.scrollIntoView?.({block:'nearest'});
+    clearTimeout(el.dismissTimer);
+    el.dismissTimer=setTimeout(()=>{el.hidden=true;el.textContent='';},error || message.length>42?8000:2800);
   }
   function validationMessage(data, status) {
     if(typeof data?.detail==='string') return data.detail;
@@ -173,16 +184,25 @@
     field.append(toggle);sync();
   }
   const reads=new Map(), refreshes=new Map();
-  let changeTimer=null, syncFailures=0, mutationEpoch=0;
+  let changeTimer=null, syncFailures=0, mutationEpoch=0, quietPolls=0, pollingSession=null;
+  const idleLimit=30*60*1000;
+  function checkRequestSession(id){
+    if(id && id!==sessionId())throw Object.assign(new Error('Session changed.'),{stale:true});
+  }
   async function rawRequest(path, options={}) {
     const headers=new Headers(options.headers || {});
     const requestSession=sessionId();
     if(options.body && typeof options.body !== 'string'){headers.set('Content-Type','application/json');options={...options,body:JSON.stringify(options.body)};}
     let response;
     try{response=await sessionFetch(apiBase+path,{...options,headers,cache:'no-store',signal:options.signal || AbortSignal.timeout(30000)});}
-    catch(e){throw new Error('The server could not be reached. Please retry.');}
+    catch(e){
+      if(path!=='/auth/logout')checkRequestSession(requestSession);
+      throw new Error('The server could not be reached. Please retry.');
+    }
     const contentType=response.headers.get('content-type') || '';
     const data=contentType.includes('json')?await response.json():null;
+    // A late error must not affect a different signed-in customer either.
+    if(path!=='/auth/logout')checkRequestSession(requestSession);
     if(!response.ok){
       if(response.status===401 && requestSession && !path.startsWith('/auth/') && sessionId()===requestSession) lock();
       const error=new Error(validationMessage(data,response.status));error.status=response.status;
@@ -190,9 +210,9 @@
       error.timing={server_time:numberHeader('X-Server-Time'),resend_available_at:numberHeader('X-Resend-Available-At'),expires_at:numberHeader('X-OTP-Expires-At'),retry_after:numberHeader('Retry-After')};
       throw error;
     }
-    if(requestSession && sessionId()!==requestSession){const error=new Error('Session changed.');error.stale=true;throw error;}
+    checkRequestSession(requestSession);
     if(user && !['GET','HEAD'].includes((options.method || 'GET').toUpperCase()) && !path.startsWith('/auth/')){
-      mutationEpoch++;clearTimeout(changeTimer);changeTimer=setTimeout(()=>{if(user)document.dispatchEvent(new CustomEvent('fmv:sync'));},80);
+      mutationEpoch++;quietPolls=0;clearTimeout(changeTimer);changeTimer=setTimeout(()=>{if(user)document.dispatchEvent(new CustomEvent('fmv:sync'));},80);
     }
     return data;
   }
@@ -205,9 +225,15 @@
     return reads.get(key);
   }
   async function snapshot(query=''){
-    const epoch=mutationEpoch,data=await request('/portal/snapshot'+query);
+    // If a controller already started a full refresh after a write, do not
+    // enqueue another one when the network takes longer than the debounce.
+    if(!query)clearTimeout(changeTimer);
+    const epoch=mutationEpoch;
+    const data=await request('/portal/snapshot'+query);
     if(epoch!==mutationEpoch)return snapshot(query);
-    if(user){Object.assign(user,data.user);revision=data.revision;window.FMVWorkspace?.onSnapshot(data);}
+    if(user){
+      Object.assign(user,data.user);revision=data.revision;window.FMVWorkspace?.onSnapshot(data);
+    }
     return data;
   }
   function refresh(name,action){
@@ -218,18 +244,36 @@
     return current.promise;
   }
   function scheduleSync(delay=1000){
-    clearTimeout(syncTimer);if(user && !document.hidden && navigator.onLine!==false)syncTimer=setTimeout(pollSync,delay);
+    clearTimeout(syncTimer);
+    if(user && !document.hidden && navigator.onLine!==false)
+      syncTimer=setTimeout(pollSync,Math.min(delay,Math.max(0,lastActivity+idleLimit-Date.now())));
+  }
+  function syncNow(){
+    quietPolls=0;
+    if(user && Date.now()-lastActivity>=idleLimit){void logout();return;}
+    scheduleSync(0);
   }
   async function pollSync(){
     if(!user || document.hidden || navigator.onLine===false)return;
     const syncSession=sessionId();
-    if(Date.now()-lastActivity>30*60*1000){await logout();return;}
+    if(Date.now()-lastActivity>=idleLimit){await logout();return;}
+    if(pollingSession===syncSession)return;
+    pollingSession=syncSession;
     try{
       const data=await request('/sync');
-      if(syncFailures)notice('Connection restored. Your records are updating.');syncFailures=0;
-      if(revision!==data.revision)document.dispatchEvent(new CustomEvent('fmv:sync')); // Snapshot success acknowledges the revision; failed refreshes retry.
-    }catch(error){if(user && !error.stale && !syncFailures++)notice(error.message,true);}
-    if(user && sessionId()===syncSession)scheduleSync(syncFailures?Math.min(30000,1000*2**Math.min(syncFailures,5)):1000);
+      if(syncFailures)notice('Connection restored. Your records are updating.');
+      syncFailures=0;
+      const live=portal()!=='customer' || document.querySelector('#fmv-order-chat[open],[data-profile-area="orders"]:not([hidden])');
+      quietPolls=live || revision!==data.revision?0:Math.min(quietPolls+1,3);
+      // Only acknowledge the revision after a successful snapshot.
+      if(revision!==data.revision)document.dispatchEvent(new CustomEvent('fmv:sync'));
+    }catch(error){
+      if(user && !error.stale && !syncFailures++)notice(error.message,true);
+    }finally{
+      if(pollingSession===syncSession)pollingSession=null;
+      if(user && sessionId()===syncSession)
+        scheduleSync(syncFailures?Math.min(30000,1000*2**Math.min(syncFailures,5)):1000*2**quietPolls);
+    }
   }
   // Retained module functions that still call fetch receive the same scoped session.
   window.fetch=(input,options={})=>{
@@ -378,6 +422,9 @@
     }catch(e){if(generation===authGeneration){document.dispatchEvent(new CustomEvent('fmv:otp-motion',{detail:'idle'}));if(!challenge && authMode==='signup' && e.status===409)showExistingAccount(e.message);else gateMessage(e.message,true);}}finally{authBusy=false;btn.disabled=false;updateChallengeClock();}
   }
   function lock(){
+    dismissNotice();quietPolls=0;syncFailures=0;pollingSession=null;
+    const sessionName=document.getElementById('fmv-session-name');
+    if(sessionName)sessionName.textContent='';
     const noticeBar=document.getElementById('fmv-notice');
     if(noticeBar){clearTimeout(noticeBar.dismissTimer);noticeBar.remove();}
     authGeneration++;sessionStorage.removeItem(sessionKey());memoryId='';memoryBearer='';clearChallenge();user=null;clearTimeout(syncTimer);syncTimer=null;clearTimeout(changeTimer);reads.clear();refreshes.clear();rendered=new WeakMap();revision=null;
@@ -392,7 +439,7 @@
                           'customer_name','customer_address'])localStorage.removeItem(key);
       }catch(error){}
     }
-    if(document.getElementById('fmv-auth-form')){authMode='signin';document.getElementById('fmv-auth-form').reset();authFieldsVisible(true);renderAuth();fillRememberedIdentifier();}
+    if(document.getElementById('fmv-auth-form'))setMode('signin');
     document.dispatchEvent(new CustomEvent('fmv:locked'));
   }
   function unlock(){
@@ -444,7 +491,7 @@
       if(sessionId()!==storedSession || generation!==authGeneration)return;
       if(result.user && result.user.portal!==portal()){lock();gateMessage('This saved session belongs to a different portal. Please sign in here.',true);return;}
       if(!result.user)throw new Error('The session response could not be confirmed.');
-      user=result.user;unlock();
+      user=result.user;revision=result.revision;unlock();
     }catch(e){
       if(sessionId()!==storedSession || generation!==authGeneration)return;
       if([401,403].includes(e.status)){lock();gateMessage('Your saved session has expired or was revoked. Please sign in again.',true);}
@@ -457,19 +504,21 @@
   async function guard(action){try{return await action();}catch(e){if(!e.stale)notice(e.message,true);return null;}}
   async function download(path,name){
     const session=sessionId();if(!session)throw new Error('Sign in to download the private file.');
-    const response=await sessionFetch(apiBase+path,{cache:'no-store'});
-    if(!response.ok)throw new Error('Download is unavailable.');
-    const blob=await response.blob();if(sessionId()!==session)throw new Error('Session changed.');
+    const response=await sessionFetch(apiBase+path,{cache:'no-store',signal:AbortSignal.timeout(30000)});
+    checkRequestSession(session);
+    if(!response.ok){if(response.status===401)lock();throw new Error('Download is unavailable.');}
+    const blob=await response.blob();checkRequestSession(session);
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;const disposition=response.headers.get('Content-Disposition') || '';const encodedName=disposition.match(/filename\*=UTF-8''([^;]+)/i);a.download=encodedName?decodeURIComponent(encodedName[1]):name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   async function pay(orderId){
     const purchaseSession=sessionId();
     const details=await request('/payments/create',{method:'POST',body:{order_id:orderId}});
     if(!window.Razorpay){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=resolve;s.onerror=()=>reject(new Error('Payment checkout could not be loaded.'));document.head.append(s);});}
+    checkRequestSession(purchaseSession);
     await new Promise((resolve,reject)=>{
       const checkout=new window.Razorpay({key:details.key_id,amount:details.amount,currency:'INR',order_id:details.provider_order_id,name:'First Milk Venture',
         prefill:{name:user.full_name,email:user.email,contact:user.phone},
-        handler:async response=>{try{await request('/payments/verify',{method:'POST',body:{order_id:orderId,...response}});notice('Payment verified.');document.dispatchEvent(new CustomEvent('fmv:sync'));resolve();}catch(e){reject(e);}},
+        handler:async response=>{try{checkRequestSession(purchaseSession);await request('/payments/verify',{method:'POST',body:{order_id:orderId,...response}});notice('Payment verified.');document.dispatchEvent(new CustomEvent('fmv:sync'));resolve();}catch(e){reject(e);}},
         modal:{ondismiss:()=>reject(new Error('Payment was not completed. You can resume it from Orders.'))}});
       checkout.on('payment.failed',()=>reject(new Error('Payment failed. Check Orders before retrying.')));checkout.open();
     });
@@ -481,9 +530,9 @@
     if(!/^\/order-chat-media\/CHATFILE-[a-f0-9]+$/.test(path))throw new Error('Invalid attachment link.');
     const session=sessionId();if(!session)throw new Error('Sign in to view the attachment.');
     const response=await sessionFetch(apiBase+path,{cache:'no-store',signal:AbortSignal.timeout(30000)});
-    if(sessionId()!==session)throw new Error('Session changed.');
+    checkRequestSession(session);
     if(!response.ok){if(response.status===401)lock();throw new Error('This attachment is unavailable or you no longer have access to the order.');}
-    const blob=await response.blob();if(blob.size>1500000 || !/^(image\/jpeg|audio\/(webm|ogg|mp4|mpeg|wav))$/.test(blob.type))throw new Error('Invalid attachment response.');return blob;
+    const blob=await response.blob();checkRequestSession(session);if(blob.size>1500000 || !/^(image\/jpeg|audio\/(webm|ogg|mp4|mpeg|wav))$/.test(blob.type))throw new Error('Invalid attachment response.');return blob;
   }
   function otpDigits(text){
     const unique=[...new Set(String(text).match(/(?<![0-9])[0-9]{6}(?![0-9])/g) || [])];
@@ -522,7 +571,7 @@
     dialog.addEventListener('close',()=>{resetChallenge='';resetToken='';dialog.remove();},{once:true});
   }
   function empty(message='No records yet.'){return '<p class="fmv-empty">'+escape(message)+'</p>';}
-  window.FMV={apiBase,request,snapshot,refresh,escape,val,money,setHTML,notice,guard,download,pay,empty,logout,lock,readFile,media,otpDigits,passkeySignIn,attachPasswordVisibility,signupPasswordMessage,
+  window.FMV={apiBase,request,snapshot,refresh,escape,val,money,setHTML,notice,dismissNotice,syncNow,guard,download,pay,empty,logout,lock,readFile,media,otpDigits,passkeySignIn,attachPasswordVisibility,signupPasswordMessage,
     showAuth:mode=>{lock();setMode(mode || 'signin');},get user(){return user;},get sessionId(){return sessionId();},get token(){return sessionId();},get portal(){return portal();}};
   // Preserve the original event attributes in source, but execute only named, trusted
   // application actions through listeners. No eval, Function constructor or inline
@@ -625,7 +674,10 @@
       if(authMode!=='signin' || challenge || document.getElementById('fmv-auth-fields').hidden || document.getElementById('fmv-auth-gate').hidden)return;
       resetPassword();
     }));
-    for(const evt of ['pointerdown','keydown','touchstart'])document.addEventListener(evt,()=>lastActivity=Date.now(),{passive:true});
+    for(const evt of ['pointerdown','keydown','touchstart'])document.addEventListener(evt,()=>{
+      if(user && Date.now()-lastActivity>=idleLimit){void logout();return;}
+      lastActivity=Date.now();
+    },{passive:true,capture:true});
     const refreshCountdown=()=>{
       if(pending && hiddenAt!==null){
         // On resume, account for platforms whose monotonic clock pauses in sleep.
@@ -641,8 +693,9 @@
     window.addEventListener('pageshow',refreshCountdown);window.addEventListener('focus',refreshCountdown);
     renderAuth();
     if(portal()==='driver' && sessionStorage.getItem('fmv_driver_application_submitted'))document.getElementById('fmv-driver-submitted').hidden=false;
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(syncTimer);else scheduleSync(0);});
-    window.addEventListener('online',()=>scheduleSync(0));
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(syncTimer);else syncNow();});
+    window.addEventListener('online',syncNow);
+    window.addEventListener('pageshow',event=>{if(event.persisted)syncNow();});
     window.addEventListener('offline',()=>{clearTimeout(syncTimer);syncTimer=null;});
     if(sessionId()){
       // Let all controller DOMContentLoaded handlers finish building their views

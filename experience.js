@@ -39,6 +39,7 @@
   function navigate(area,subarea='menu'){
     if(!FMV.user){FMV.showAuth('signin');return;}
     if(area==='catalog'){area='home';subarea='catalog';}
+    if(state.profile==='orders' && subarea!=='orders')window.FMVReturns?.clearPickups();
     state.area=area;state.profile=subarea;
     for(const element of document.querySelectorAll('[data-customer-area]'))element.hidden=element.dataset.customerArea!==area;
     for(const element of document.querySelectorAll('[data-profile-area]'))element.hidden=area!=='profile' || element.dataset.profileArea!==subarea;
@@ -49,7 +50,13 @@
       $('fmv-profile-back').hidden=subarea==='menu';
       $('fmv-profile-subtitle').textContent=({menu:'Your account',addresses:'Manage addresses',orders:'My Orders',wallet:'FMV Wallet',workspace:'Account workspace',security:'Security',ai:'FMV AI',policy:'Help & company information'})[subarea] || 'Your account';
       if(subarea==='addresses')refreshAddresses();
-      if(subarea==='orders')loadDashboardStatus();
+      if(subarea==='orders'){
+        // The current snapshot has already rendered orders and subscriptions.
+        // Check the lightweight revision now and keep live tracking responsive.
+        FMV.syncNow?.();
+        if(window.FMVOrders?.section==='returned')window.FMVReturns?.refreshPickups();
+      }
+      if(subarea==='wallet')window.FMVReturns?.refreshWallet();
       if(subarea==='security')document.dispatchEvent(new CustomEvent('fmv:security-open'));
     }
     // Visible, muted videos begin loading near the viewport; other media stays idle.
@@ -171,6 +178,8 @@
     const banners=document.createElement('section');banners.id='fmv-banner-slot';banners.dataset.customerArea='home';banners.className='fmv-banner-slot';banners.setAttribute('aria-label','First Milk promotions');banners.hidden=true;banners.innerHTML='<div id="fmv-banner-track" class="fmv-banner-track"></div><div id="fmv-banner-controls" class="fmv-banner-controls" hidden><button data-fmv-action="previous-banner" aria-label="Previous promotion">←</button><button data-fmv-action="pause-banners" aria-pressed="false">Pause slideshow</button><button data-fmv-action="next-banner" aria-label="Next promotion">→</button></div>';main.prepend(banners);
     const posts=document.createElement('section');posts.id='fmv-home-posts';posts.dataset.customerArea='home';posts.className='fmv-campaign-grid';posts.setAttribute('aria-label','Fresh menus and company posts');posts.hidden=true;document.querySelector('.customer-catalog').before(posts);
     const address=document.createElement('div');address.id='fmv-checkout-address-box';address.className='fmv-checkout-address-box';address.innerHTML='<label for="fmv-checkout-address">Deliver this order to</label><select id="fmv-checkout-address" required></select><p id="fmv-checkout-recipient" class="fmv-small"></p><button type="button" class="fmv-btn secondary" data-fmv-action="checkout-addresses">Manage saved addresses</button>';$('customer-checkout').before(address);
+    const total=$('cart-total-price').parentElement;
+    $('customer-checkout').before(total,$('fmv-cart-status'));
     $('fmv-address-form').addEventListener('submit',saveAddress);
     $('fmv-checkout-address').addEventListener('change',event=>{state.selectedAddress=event.target.value;saveFmvCart();renderAddressSelect();renderIdentity();});
     $('fmv-location-ads').dataset.customerArea='home';
@@ -218,6 +227,24 @@
     build();document.addEventListener('click',event=>FMV.guard(()=>click(event)));
     setInterval(()=>{if(state.area==='home' && !document.hidden && !state.pause && !motion.matches && !$('fmv-banner-slot').matches(':focus-within,:hover'))moveBanner(1);},6000);
   });
+  // The basket survives reloads but is untrusted input on the next visit.
+  // Normalize before any authenticated listener restores quantities or uses the checkout key.
+  let basketKey='';
+  document.addEventListener('fmv:authenticated',()=>{
+    if(!FMV.user)return;
+    basketKey='fmv_cart_'+FMV.user.id;
+    try{
+      const raw=sessionStorage.getItem(basketKey);
+      if(!raw)return;
+      const saved=JSON.parse(raw);
+      const valid=Array.isArray(saved?.items) && saved.items.every(line=>
+        typeof line?.id==='string' && Number.isSafeInteger(line.quantity) && line.quantity>0);
+      if(!valid)sessionStorage.removeItem(basketKey);
+      else if(saved.checkoutKey && !/^[a-f0-9]{32}$/.test(saved.checkoutKey)){
+        saved.checkoutKey=null;sessionStorage.setItem(basketKey,JSON.stringify(saved));
+      }
+    }catch{try{sessionStorage.removeItem(basketKey);}catch{}}
+  },true);
   document.addEventListener('fmv:authenticated',()=>{
     if(!FMV.user)return;
     try{state.selectedAddress=JSON.parse(sessionStorage.getItem('fmv_cart_'+FMV.user.id) || '{}').addressId || '';}catch(error){state.selectedAddress='';}
@@ -232,7 +259,26 @@
     if(snapshot.content)await refreshCampaigns(snapshot.content);
   }
   document.addEventListener('fmv:locked',()=>{
-    state.addresses=[];state.selectedAddress='';state.campaigns=[];state.area='home';
+    state.addresses=[];state.selectedAddress='';state.campaigns=[];state.area='home';state.profile='menu';state.addressEdit=null;
+    releaseCart(false);
+    try{if(basketKey)sessionStorage.removeItem(basketKey);}catch{}
+    basketKey='';
+    // Also handle remote revocation, inactivity and password changes, where
+    // the normal sign-out click handler does not run.
+    cart=[];fmvOrders=[];fmvSubscriptions=[];fmvCheckoutKey=null;
+    for(const key of Object.keys(portalState)){
+      if(Array.isArray(portalState[key]))portalState[key]=[];
+      else if(portalState[key] && typeof portalState[key]==='object')portalState[key]={};
+    }
+    updateCartBadge();
+    if($('fmv-payment-method'))$('fmv-payment-method').selectedIndex=0;
+    if($('cart-total-price'))$('cart-total-price').textContent=FMV.money(0);
+    for(const id of ['cart-items-container','dashboard-orders-list','dashboard-subscriptions-list',
+      'auth-header-container','user-location-label','fmv-profile-avatar','b2b-team-list','portal-tickets-list',
+      'community-forum-list','quotes-workflow-list','rma-claims-list','invoices-repository-list',
+      'credit-account-summary','shared-docs-list','notifications-feed-list','security-audit-logs-list',
+      'portal-analytics-kpis','ai-chat-feed','search-results-container'])$(id)?.replaceChildren();
+    for(const el of document.querySelectorAll('#enterprise-portal-suite input:not([type=checkbox]),#enterprise-portal-suite textarea,#profile-modal input,#profile-modal textarea,#search-modal input'))el.value='';
     for(const id of ['fmv-profile-name','fmv-profile-phone','fmv-profile-email','fmv-address-list','fmv-checkout-address','fmv-checkout-recipient','fmv-banner-track','fmv-offers-grid','fmv-home-posts'])if($(id))$(id).replaceChildren();
     $('fmv-address-form')?.reset();if($('fmv-address-form'))$('fmv-address-form').hidden=true;
     for(const modal of document.querySelectorAll('#profile-modal,#search-modal,#cart-drawer'))modal.classList.add('hidden');
@@ -248,10 +294,49 @@
   window.switchTab=tab=>navigate(tab);
   window.showCustomerTracking=()=>navigate('profile','orders');
   const legacyCart=window.openCartDrawer,legacySearch=window.openSearchModal;
-  window.openCartDrawer=()=>{legacyCart();renderAddressSelect();};
+  let cartTrigger=null;
+  const blocked=[];
+  function releaseCart(restore=true){
+    for(const node of blocked.splice(0))node.inert=false;
+    document.documentElement.classList.remove('fmv-cart-open');
+    FMV.dismissNotice();
+    if(restore && cartTrigger?.isConnected)cartTrigger.focus({preventScroll:true});
+    cartTrigger=null;
+  }
+  window.openCartDrawer=()=>{
+    if(!FMV.user)return;
+    const drawer=$('cart-drawer');
+    if(!drawer.classList.contains('hidden'))return;
+    cartTrigger=document.activeElement;
+    FMV.dismissNotice();legacyCart();renderAddressSelect();
+    document.documentElement.classList.add('fmv-cart-open');
+    for(const node of document.body.children){
+      if(node.contains(drawer) || node.inert || node.tagName==='SCRIPT')continue;
+      node.inert=true;blocked.push(node);
+    }
+    drawer.firstElementChild.scrollTop=0;$('cart-items-container').scrollTop=0;
+    drawer.querySelector('button').focus({preventScroll:true});
+  };
+  document.addEventListener('keydown',event=>{
+    if(!document.documentElement.classList.contains('fmv-cart-open'))return;
+    if(event.key==='Escape'){event.preventDefault();closeCartDrawer();}
+  });
+  // Quantity changes replace the item's markup. Preserve keyboard focus after the update.
+  $('cart-items-container')?.addEventListener('click',event=>{
+    const control=event.target.closest('button');if(!control)return;
+    const line=control.closest('.customer-cart-line');if(!line)return;
+    const index=[...line.parentNode.children].indexOf(line);
+    const position=[...line.querySelectorAll('button')].indexOf(control);
+    requestAnimationFrame(()=>{
+      if(control.isConnected || !FMV.user || $('cart-drawer').classList.contains('hidden'))return;
+      const rows=$('cart-items-container').querySelectorAll('.customer-cart-line');
+      const next=rows[Math.min(index,rows.length-1)]?.querySelectorAll('button')[position];
+      (next || $('cart-drawer').querySelector('button')).focus({preventScroll:true});
+    });
+  },true);
   window.openSearchModal=()=>{legacySearch();setCustomerNavigation('search');};
   for(const name of ['closeCartDrawer','closeSearchModal','closeEditProfileModal']){
-    const close=window[name];window[name]=()=>{close();setCustomerNavigation(state.area);};
+    const close=window[name];window[name]=()=>{close();if(name==='closeCartDrawer')releaseCart();setCustomerNavigation(state.area);};
   }
   window.FMVExperience={navigate,get selectedAddress(){return state.selectedAddress;},refreshAddresses,renderIdentity,applySnapshot};
 })();

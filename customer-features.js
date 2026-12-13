@@ -113,7 +113,7 @@
       <form id="fmv-upi-create" class="fmv-studio-form">
         <label>Payment amount (₹)<input name="amount" inputmode="decimal" type="text" required placeholder="Enter any positive amount"></label>
         <label>Payment purpose<input name="note" maxlength="120" value="First Milk Venture customer payment"></label>
-        <button type="submit" class="fmv-feature-button">Generate UPI payment</button>
+        <button type="submit" class="fmv-feature-button" disabled>Generate UPI payment</button>
       </form>
       <div id="fmv-upi-open"></div><h4>UPI payment history</h4><div id="fmv-upi-history" class="fmv-returns-cards"></div>
       <p class="fmv-small">This is an unallocated merchant payment, not an automatic wallet top-up or order settlement. Payment is only confirmed after bank reconciliation. UPI app/bank transaction limits still apply.</p>`;
@@ -130,8 +130,8 @@
         anchor.className='fmv-feature-button';anchor.rel='noopener';
         const box=$('fmv-upi-open');box.replaceChildren(anchor);
         const note=document.createElement('p');note.textContent='Transfer reference: '+r.transfer.id+' · Report your bank transaction reference after paying.';box.append(note);
-        FMV.notice('UPI payment intent created. Bank verification is required.');await refresh(true);
-      }catch(error){FMV.notice(error.message,true);}finally{button.disabled=false;}
+        FMV.notice('UPI payment intent created. Bank verification is required.');await refreshWallet(true);
+      }catch(error){FMV.notice(error.message,true);}finally{button.disabled=!settings.enabled;}
     });
     $('fmv-upi-history').addEventListener('click',async ev=>{
       const button=ev.target.closest('[data-upi-report]');if(!button)return;
@@ -139,7 +139,7 @@
       if(!transaction_reference)return;button.disabled=true;
       try{await api('/customer/payment/upi/'+encodeURIComponent(button.dataset.upiReport)+'/reported',
         {method:'POST',body:{transaction_reference}});
-        FMV.notice('Reference submitted. Your payment is NOT yet confirmed.');await refresh(true);}
+        FMV.notice('Reference submitted. Your payment is NOT yet confirmed.');await refreshWallet(true);}
       catch(error){FMV.notice(error.message,true);}finally{button.disabled=false;}
     });
   }
@@ -173,7 +173,6 @@
     select.innerHTML='<option value="">Select a delivered order</option>'+delivered.filter(o=>!claimsByOrder.has(o.id) ||
       claimsByOrder.get(o.id).status==='rejected').map(o=>`<option value="${esc(o.id)}">${esc(o.id)}</option>`).join('');
     if([...select.options].some(o=>o.value===selected))select.value=selected;
-    renderWallet();
   }
   function renderWallet(){
     if(!$('fmv-upi-receiver') || !$('fmv-upi-create') || !$('fmv-upi-history'))return;
@@ -187,15 +186,22 @@
       ${p.customer_reference?`<small>Reported: ${esc(p.customer_reference)}</small>`:''}
       </article>`).join('') || '<p>No UPI transfers yet.</p>';
   }
+  function viewingReturns(){
+    return window.FMVOrders?.section==='returned' && !!document.querySelector('[data-profile-area="orders"]:not([hidden])');
+  }
+  function clearPickups(){
+    pickups=[];lastPickupRefresh=0;
+    for(const el of document.querySelectorAll('.fmv-pickup-secret'))el.remove();
+  }
   function refreshPickups(force=false){
-    if(!FMV.user)return Promise.resolve();
+    if(!FMV.user || !viewingReturns())return Promise.resolve();
     if(pickupRefreshing)return pickupRefreshing;
     if(!force && Date.now()-lastPickupRefresh<15000)return Promise.resolve();
     const owner=FMV.user.id;
     pickupRefreshing=(async()=>{
       try{
         const response=await api('/customer/return-collections');
-        if(FMV.user?.id!==owner)return;
+        if(FMV.user?.id!==owner || !viewingReturns())return;
         pickups=Array.isArray(response.pickups)?response.pickups:[];
         lastPickupRefresh=Date.now();
         render();
@@ -211,6 +217,7 @@
     if(walletRefreshing)return walletRefreshing;
     if(!force && Date.now()-lastWalletRefresh<60000)return Promise.resolve();
     const owner=FMV.user.id;
+    if(!lastWalletRefresh && $('fmv-upi-receiver'))$('fmv-upi-receiver').textContent='Checking availability…';
     walletRefreshing=(async()=>{
       try{
         const result=await api('/customer/payment/upi');
@@ -222,7 +229,10 @@
       }catch(error){
         // UPI balance/merchant availability is nonessential for order history.
         // Keep its existing disabled UI instead of delaying returns or orders.
-        if(force && FMV.user?.id===owner)FMV.notice('UPI details are temporarily unavailable.',true);
+        if(force && FMV.user?.id===owner){
+          if($('fmv-upi-receiver'))$('fmv-upi-receiver').textContent='UPI details are temporarily unavailable. Reopen Wallet to retry.';
+          const submit=$('fmv-upi-create')?.querySelector('button');if(submit)submit.disabled=true;
+        }
       }
     })().finally(()=>{walletRefreshing=null;});
     return walletRefreshing;
@@ -249,33 +259,45 @@
         if(force && FMV.user?.id===owner)FMV.notice(error.message,true);
       }
     })().finally(()=>{refreshing=null;});
-    void refreshWallet();
+    if(document.querySelector('[data-profile-area="wallet"]:not([hidden])'))void refreshWallet();
     // Pickup PINs are sensitive: load only while the customer explicitly
     // views Returned history, not in the background on every home page.
-    if(window.FMVOrders?.section==='returned')void refreshPickups();
+    if(viewingReturns())void refreshPickups();
     return refreshing;
   }
-  window.FMVReturns={open:openReturnForm,refresh:()=>refresh(true),pickupFor:claimId=>pickups.find(p=>p.id===claimId)||null};
+  window.FMVReturns={open:openReturnForm,refresh:()=>refresh(true),clearPickups,
+    refreshWallet:()=>refreshWallet(true),refreshPickups:()=>refreshPickups(true),pickupFor:claimId=>pickups.find(p=>p.id===claimId)||null};
   document.addEventListener('DOMContentLoaded',()=>{
     makeHelp();makeReturns();makeUPI();
-    // Fetch receiving UPI details on demand if wallet is opened.
+    // Pickup PINs are shown only while the Returned section is in view.
     document.addEventListener('click',event=>{
-      if(event.target.closest('[data-fmv-action="wallet"]'))void refreshWallet(true);
       if(event.target.closest('[data-order-section="returned"]'))void refreshPickups(true);
       if(event.target.closest('[data-order-section]') &&
          !event.target.closest('[data-order-section="returned"]')){
-        pickups=[];lastPickupRefresh=0;
+        clearPickups();
       }
     });
   });
-  document.addEventListener('fmv:authenticated',()=>{FMV.guard(()=>refresh(true));});
-  document.addEventListener('fmv:sync',()=>FMV.guard(()=>refresh()));
+  // The authenticated snapshot already contains the customer's orders and
+  // return claims. Only request individual resources for older API versions.
+  document.addEventListener('fmv:snapshot',event=>{
+    const data=event.detail,claims=data?.enterprise?.[5]?.claims;
+    if(!FMV.user || data?.user?.id!==FMV.user.id)return;
+    if(!Array.isArray(data.orders) || !Array.isArray(claims)){void refresh();return;}
+    orders=data.orders;returns=claims;lastRefresh=Date.now();
+    render();window.FMVOrders?.updateReturns(returns);
+    if(viewingReturns())void refreshPickups();
+    if(document.querySelector('[data-profile-area="wallet"]:not([hidden])'))void refreshWallet();
+  });
   document.addEventListener('fmv:locked',()=>{if($('fmv-customer-assistant'))$('fmv-customer-assistant').hidden=true;
     if($('fmv-customer-chat-feed'))$('fmv-customer-chat-feed').replaceChildren();
     lastRefresh=0;lastWalletRefresh=0;lastPickupRefresh=0;returns=[];orders=[];transfers=[];pickups=[];settings={enabled:false};
     // Clear customer-visible data immediately, even if old requests resolve later.
     window.FMVOrders?.updateReturns([]);
-    if($('fmv-upi-history'))$('fmv-upi-history').replaceChildren();
-    if($('fmv-returned-orders'))$('fmv-returned-orders').replaceChildren();
+    pendingIntent=null;clearPickups();
+    for(const id of ['fmv-upi-history','fmv-upi-open','fmv-upi-receiver','fmv-returned-orders','fmv-delivered-orders','fmv-cancelled-orders'])$(id)?.replaceChildren();
+    $('fmv-upi-create')?.reset();$('fmv-new-return')?.reset();
+    const submit=$('fmv-upi-create')?.querySelector('button');if(submit)submit.disabled=true;
+    $('fmv-new-return')?.elements.order_id?.replaceChildren();
   });
 })();
