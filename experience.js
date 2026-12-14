@@ -254,6 +254,8 @@
   });
   async function applySnapshot(snapshot){
     if(!FMV.user || !snapshot)return;
+    if(document.documentElement.classList.contains('fmv-cart-open') && Array.isArray(snapshot.products))
+      showCartPhotos(snapshot.products);
     if(!document.activeElement?.closest('#fmv-address-form'))
       await refreshAddresses({addresses:snapshot.addresses || [],user:snapshot.user});
     if(snapshot.content)await refreshCampaigns(snapshot.content);
@@ -293,6 +295,38 @@
   window.openPortalHub=tab=>{navigate('profile','workspace');legacyHub(tab);};
   window.switchTab=tab=>navigate(tab);
   window.showCustomerTracking=()=>navigate('profile','orders');
+  // The basket stores only IDs and quantities. Resolve photos from the current
+  // catalogue, including upload validation and the shop's image fallbacks.
+  const cartPhotos=new WeakMap();
+  function showCartPhotos(products){
+    if(!cart.length)return;
+    const byId=new Map(products.map(product=>[product.id,product]));
+    const rows=$('cart-items-container').children;
+    cart.forEach((item,index)=>{
+      const slot=rows[index]?.querySelector('.customer-cart-monogram');
+      if(!slot)return;
+      const product=byId.get(item.id) || item;
+      const key=JSON.stringify([product.id,product.name,product.image_url]);
+      if(cartPhotos.get(slot)===key)return;
+      // Prepare the small responsive size before the browser starts a download.
+      const template=document.createElement('template');
+      template.innerHTML=customerProductVisual(product);
+      const photo=template.content.querySelector('img.fmv-catalog-photo');
+      if(!photo)return;
+      photo.removeAttribute('style');
+      photo.alt=''; // The product name immediately follows the thumbnail.
+      photo.width=photo.height=68;
+      if(photo.srcset)photo.sizes='68px';
+      if(index===0)photo.loading='eager';
+      slot.replaceChildren(template.content);
+      cartPhotos.set(slot,key);
+    });
+  }
+  const renderBasket=window.renderCartItems;
+  window.renderCartItems=()=>{
+    renderBasket();
+    showCartPhotos(productsCatalog);
+  };
   const legacyCart=window.openCartDrawer,legacySearch=window.openSearchModal;
   let cartTrigger=null;
   const blocked=[];

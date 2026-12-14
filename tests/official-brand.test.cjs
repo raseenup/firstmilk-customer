@@ -135,3 +135,49 @@ test('customer catalogue prioritizes latest administrator uploads and retains ve
  assert.ok(script.includes("photo.removeAttribute('srcset');photo.removeAttribute('sizes');photo.src=fallback"));
  assert.ok(html('index.html').includes('assets/products/hero-milk-900.webp'));
 });
+
+test('cart thumbnails follow product IDs and current uploads even when cart text is unchanged',async t=>{
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM('<div id="cart-items-container"></div><div id="cart-total-price"></div>',{
+   runScripts:'outside-only',url:'https://customer.firstmilkventure.com/'
+ });
+ const w=dom.window;
+ t.after(()=>w.close());
+ await new Promise(resolve=>w.addEventListener('load',resolve,{once:true}));
+ w.matchMedia=()=>({matches:false});
+ const list=w.document.getElementById('cart-items-container');
+ let lastHTML;
+ w.FMV={
+   apiBase:'https://backend.firstmilkventure.com',escape:String,money:String,
+   setHTML(id,markup){
+     if(markup!==lastHTML)w.document.getElementById(id).innerHTML=markup;
+     lastHTML=markup;
+   }
+ };
+ const milk={id:'milk',name:'Farm Fresh Milk',price:60,unit:'1 Liter'};
+ const curd={id:'curd',name:'Fresh Curd',price:90,unit:'500g',image_url:'/media/products/curd.webp'};
+ w.productsCatalog=[curd,milk];
+ w.cart=[{id:'milk',quantity:4},{id:'curd',quantity:1}];
+ const app=html('app.js');
+ w.eval(app.slice(app.indexOf('function customerProductIllustration('),app.indexOf('function customerPaymentLabel(')));
+ w.eval(app.slice(app.lastIndexOf('function renderCartItems('),app.lastIndexOf('async function checkoutCart(')));
+ w.eval(html('experience.js'));
+ const photos=()=>list.querySelectorAll('.customer-cart-monogram img.fmv-catalog-photo');
+ w.renderCartItems();
+ const [first,second]=photos();
+ assert.equal(photos().length,2);
+ assert.match(first.src,/hero-milk-900\.webp$/);
+ assert.equal(first.sizes,'68px');
+ assert.equal(first.alt,'');
+ assert.equal(second.src,'https://backend.firstmilkventure.com/media/products/curd.webp');
+ assert.equal(w.document.getElementById('cart-total-price').textContent,'330');
+ curd.image_url='/media/products/replacement.webp';
+ w.renderCartItems();
+ assert.equal(photos()[0],first);
+ assert.match(photos()[1].src,/replacement\.webp$/);
+ w.cart.shift();
+ curd.image_url='javascript:void(0)';
+ w.renderCartItems();
+ assert.equal(photos().length,1);
+ assert.match(photos()[0].src,/hero-curd-900\.webp$/);
+});
